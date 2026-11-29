@@ -89,14 +89,34 @@ jobs:
         with: { name: guide, path: docs }
       - name: Inno Setup 설치
         run: choco install innosetup -y --no-progress
-      - name: 설치 파일 만들기
+      - name: rootfs와 안내서 준비
         shell: bash
         run: |
-          set -e
+          set -ex
+          ls -l rootfs docs
           gzip -dc rootfs/netsec-lab-rootfs.tar.gz > wsl-dist/windows/netsec-lab-rootfs.tar
           cp docs/NetSecLab-Guide-$RELEASE.pdf wsl-dist/windows/
-          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" //Qp //O"$PWD/setup" wsl-dist/windows/NetSecLab.iss
-          cd setup && sha256sum NetSecLab-Setup-$RELEASE.exe > NetSecLab-Setup-$RELEASE.exe.sha256 && cat *.sha256 && ls -l
+          ls -l wsl-dist/windows
+      - name: 설치 파일 만들기
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $is = (Get-ChildItem ${env:ProgramFiles(x86)} -Directory -Filter 'Inno Setup *' | Sort-Object Name -Descending | Select-Object -First 1).FullName
+          Write-Host "Inno Setup: $is"
+          Get-ChildItem (Join-Path $is 'Languages') | Select-Object -ExpandProperty Name
+          $ko = Join-Path $is 'Languages\Korean.isl'
+          if (-not (Test-Path $ko)) {
+            try { Invoke-WebRequest 'https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Korean.isl' -OutFile $ko }
+            catch { Invoke-WebRequest 'https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/Korean.isl' -OutFile $ko }
+          }
+          $out = Join-Path $PWD 'setup'
+          New-Item -ItemType Directory -Force $out | Out-Null
+          & (Join-Path $is 'ISCC.exe') /Qp "/O$out" 'wsl-dist\windows\NetSecLab.iss'
+          if ($LASTEXITCODE -ne 0) { throw "ISCC 실패: $LASTEXITCODE" }
+          Get-ChildItem $out
+      - name: SHA-256
+        shell: bash
+        run: cd setup && sha256sum NetSecLab-Setup-$RELEASE.exe > NetSecLab-Setup-$RELEASE.exe.sha256 && cat *.sha256 && ls -l
       - uses: actions/upload-artifact@v4
         with: { name: installer, path: "setup/*", retention-days: 7 }
   publish:
