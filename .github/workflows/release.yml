@@ -7,6 +7,9 @@ on:
   workflow_dispatch:
   push:
     tags: [ "v*" ]
+concurrency:
+  group: release
+  cancel-in-progress: false
 permissions:
   contents: write
   packages: write
@@ -36,10 +39,18 @@ jobs:
           grep -v '^#' lab/images.lock | awk 'NF{print $1}' | grep -v '^netsec-lab/' | while read -r i; do docker pull -q "$i"; done
       - name: 레지스트리에 올리기
         run: |
-          grep -v '^#' lab/images.lock | awk 'NF{print $1}' | while read -r i; do
+          fail=""
+          for i in $(grep -v '^#' lab/images.lock | awk 'NF{print $1}'); do
             ref="$REGISTRY/$(echo "$i" | tr '/:' '__'):$RELEASE"
-            docker tag "$i" "$ref" && docker push -q "$ref"
+            docker tag "$i" "$ref"
+            ok=0
+            for n in 1 2 3; do
+              if docker push -q "$ref"; then ok=1; break; fi
+              echo "재시도 $n: $ref"; sleep $((n*20))
+            done
+            [ $ok -eq 1 ] || fail="$fail $i"
           done
+          if [ -n "$fail" ]; then echo "올리지 못한 이미지:$fail"; exit 1; fi
       - name: 오프라인 묶음
         run: |
           sudo apt-get install -y zstd
