@@ -1,4 +1,4 @@
-# UERANSIM gNB (초안). 시험용 PLMN 999-70
+# UERANSIM gNB. 시험용 PLMN 999-70
 mcc: '999'
 mnc: '70'
 nci: '0x000000010'

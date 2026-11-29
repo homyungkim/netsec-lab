@@ -27,6 +27,7 @@ RUN --mount=type=secret,id=proxyca,required=false \
       systemd systemd-sysv dbus ca-certificates curl gnupg sudo less nano \
       iproute2 iptables nftables kmod procps zstd bash-completion locales tzdata \
       libpam-systemd dbus-user-session \
+      python3 python3-cryptography \
  && install -m 0755 -d /etc/apt/keyrings \
  && curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc \
  && echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu resolute stable" \

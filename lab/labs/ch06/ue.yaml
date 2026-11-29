@@ -1,4 +1,4 @@
-# UERANSIM UE (초안). protectionScheme 0 = SUPI를 가리지 않음(null scheme).
+# UERANSIM UE. protectionScheme 0 = SUPI를 가리지 않음(null scheme).
 # 실습 6-2에서 1(Profile A, X25519)로 바꾸고 홈망 공개키를 넣어 SUCI가 어떻게 달라지는지 본다.
 supi: 'imsi-999700000000001'
 mcc: '999'
@@ -24,3 +24,6 @@ default-nssai:
 integrity: { IA1: true, IA2: true, IA3: true }
 ciphering: { EA1: true, EA2: true, EA3: true }
 integrityMaxRate: { uplink: 'full', downlink: 'full' }
+# UERANSIM 3.2.7부터 필수 항목: 접속 제어(UAC) 식별자와 접속 등급
+uacAic: { mps: false, mcs: false }
+uacAcc: { normalClass: 0, class11: false, class12: false, class13: false, class14: false, class15: false }

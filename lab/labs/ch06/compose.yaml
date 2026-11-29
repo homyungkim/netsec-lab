@@ -1,18 +1,20 @@
-# 실습 6 추가 구성 (초안·미검증): Open5GS 5G 코어 + UERANSIM 기지국·단말
+# 실습 6 추가 구성: Open5GS 5G 코어 + UERANSIM 기지국·단말
 #   core 10.60.0.0/24 : 5G 코어(10.60.0.10), gNB(10.60.0.20), UE(10.60.0.30)
 # core 망은 라우터에 연결하지 않는다. 기지국과 단말도 컨테이너이며 무선 신호는 전혀 나가지 않는다.
 #
 # 필요 조건: 호스트 커널에 SCTP(NGAP 전송용)와 /dev/net/tun 이 있어야 한다.
-#   - 2026-11 클라우드 검증 환경은 SCTP가 없어 이 구성을 돌리지 못했다. 노트북(WSL2·Docker Desktop)에서 검증한다.
+#   - 2026-11-29 netsec-lab WSL 배포판(커널 6.6.87.2)에서 6/6 확인.
 # 실행: docker compose -f compose.yaml -f labs/ch06/compose.yaml up -d
 services:
   mongo:
     image: mongo:8.0
+    volumes: [ "./labs/ch06/subscriber.js:/docker-entrypoint-initdb.d/subscriber.js:ro" ]
     networks: { core: { ipv4_address: 10.60.0.5 } }
 
   open5gs:        # 모든 NF를 한 컨테이너에서 띄운다(기본 설정이 127.0.0.x 루프백을 쓰므로 그대로 동작)
     image: gradiant/open5gs:2.7.6
     hostname: core
+    user: root          # 이미지 기본 사용자(open5gs)는 /dev/net/tun을 열지 못해 ogstun을 만들 수 없다
     cap_add: [NET_ADMIN]
     devices: [ "/dev/net/tun" ]
     sysctls: { net.ipv4.ip_forward: "1" }
@@ -31,7 +33,7 @@ services:
     image: gradiant/ueransim:3.2.7
     network_mode: "service:gnb-net"
     volumes: [ "./labs/ch06:/lab-ch06:ro" ]
-    entrypoint: ["nr-gnb", "-c", "/lab-ch06/gnb.yaml"]
+    entrypoint: ["sh", "-c", "sleep 10; exec nr-gnb -c /lab-ch06/gnb.yaml"]   # 코어가 NGAP을 열 시간을 번다
     depends_on: [gnb-net, open5gs]
 
   ue:

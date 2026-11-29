@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
 """실습 10 (6단계 뒤): 탐지율·오탐률 두 숫자를 혼동 행렬과 정밀도·재현율로 다시 읽는다.
 
-  python3 /lab/labs/ch10/metrics.py /captures/ch10 C --model lof
+  python3 /lab/labs/ch10/metrics.py /captures/ch10 C --model knn
   python3 /lab/labs/ch10/metrics.py /captures/ch10 C --model rf
 
-lof, iforest 는 anomaly.py 와 같은 특징·경계로 판정하고, rf 는 train.py 와 같은 모델이다.
+knn, lof, iforest 는 anomaly.py 와 같은 특징·경계로 판정하고, rf 는 train.py 와 같은 모델이다.
 rf 는 학습 자료(B)로 잰 탐지율, 5겹 교차 검증 탐지율, 처음 보는 구간의 혼동 행렬을 나란히 찍어
 과적합과 '정확도의 함정'을 보여 준다. 양성(positive)은 공격이다.
 """
 import argparse, pathlib, numpy as np, pandas as pd
 from sklearn.ensemble import IsolationForest, RandomForestClassifier
-from sklearn.neighbors import LocalOutlierFactor
+from sklearn.neighbors import LocalOutlierFactor, NearestNeighbors
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import cross_val_predict
 from sklearn.metrics import confusion_matrix, precision_score, recall_score, f1_score, accuracy_score
@@ -18,7 +18,7 @@ from sklearn.metrics import confusion_matrix, precision_score, recall_score, f1_
 ap = argparse.ArgumentParser()
 ap.add_argument("root", nargs="?", default="/captures/ch10")
 ap.add_argument("parts", nargs="*", default=["C"])
-ap.add_argument("--model", choices=["lof", "iforest", "rf"], default="lof")
+ap.add_argument("--model", choices=["knn", "lof", "iforest", "rf"], default="knn")
 a = ap.parse_args()
 root = pathlib.Path(a.root)
 
@@ -76,12 +76,19 @@ else:
                      (inside & ~df["id.resp_h"].isin(known_dst)).astype(int)]
     XA = feats(A)
     if a.model == "iforest":
-        m = IsolationForest(n_estimators=200, random_state=7).fit(XA); score = m.score_samples
+        m = IsolationForest(n_estimators=200, random_state=7).fit(XA); score = lambda X, train=False: m.score_samples(X)
     else:
         sc = StandardScaler().fit(XA); sc.scale_[sc.scale_ == 0] = 1.0
-        m = LocalOutlierFactor(n_neighbors=20, novelty=True).fit(sc.transform(XA))
-        score = lambda X: m.score_samples(sc.transform(X))
-    thr = np.percentile(score(XA), 1)
+        ZA = sc.transform(XA)
+        if a.model == "knn":
+            nn = NearestNeighbors(n_neighbors=5).fit(ZA)
+            def score(X, train=False):
+                d, _ = nn.kneighbors(sc.transform(X), n_neighbors=6 if train else 5)
+                return -(d[:, 1:] if train else d).mean(axis=1)
+        else:
+            m = LocalOutlierFactor(n_neighbors=20, novelty=True).fit(ZA)
+            score = lambda X, train=False: m.score_samples(sc.transform(X))
+    thr = np.percentile(score(XA, train=True), 1)
     for p in a.parts:
         df = load(p)
         show(f"[{a.model}] 구간 {p}", df["attack"].values, (score(feats(df)) < thr).astype(int))

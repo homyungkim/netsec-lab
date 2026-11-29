@@ -9,13 +9,13 @@
 """
 import sys, pathlib, argparse, numpy as np, pandas as pd
 from sklearn.ensemble import IsolationForest
-from sklearn.neighbors import LocalOutlierFactor
+from sklearn.neighbors import LocalOutlierFactor, NearestNeighbors
 from sklearn.preprocessing import StandardScaler
 
 ap = argparse.ArgumentParser()
 ap.add_argument("root", nargs="?", default="/captures/ch10")
 ap.add_argument("parts", nargs="*", default=["B", "C"])
-ap.add_argument("--model", choices=["iforest", "lof"], default="iforest")
+ap.add_argument("--model", choices=["iforest", "knn", "lof"], default="iforest")
 a = ap.parse_args()
 root, parts = pathlib.Path(a.root), a.parts
 
@@ -54,13 +54,20 @@ def feats(df):
 XA = feats(A)
 if a.model == "iforest":
     m = IsolationForest(n_estimators=200, random_state=7).fit(XA)
-    score = m.score_samples
-else:   # 거리 기반: 특징마다 눈금을 맞춘 뒤, 가까운 정상 플로우 20개와 얼마나 떨어졌는지 본다
+    score = lambda X, train=False: m.score_samples(X)
+else:   # 거리 기반: 특징마다 눈금을 맞춘 뒤 A의 정상 플로우와 얼마나 떨어졌는지 본다
     sc = StandardScaler().fit(XA)
     sc.scale_[sc.scale_ == 0] = 1.0          # A에서 늘 0이던 특징도 시험 때는 거리로 반영
-    m = LocalOutlierFactor(n_neighbors=20, novelty=True).fit(sc.transform(XA))
-    score = lambda X: m.score_samples(sc.transform(X))
-thr = np.percentile(score(XA), 1)   # A의 하위 1%를 경계로 삼는다
+    ZA = sc.transform(XA)
+    if a.model == "knn":   # 가장 가까운 정상 플로우 5개까지의 평균 거리. 점수는 거리에 음수 부호를 붙인 값
+        nn = NearestNeighbors(n_neighbors=5).fit(ZA)
+        def score(X, train=False):   # A 자신을 잴 때는 자기 자신(거리 0)을 빼고 다섯 이웃을 본다
+            d, _ = nn.kneighbors(sc.transform(X), n_neighbors=6 if train else 5)
+            return -(d[:, 1:] if train else d).mean(axis=1)
+    else:                  # LOF: 이웃 20개와 비교한 국소 밀도
+        m = LocalOutlierFactor(n_neighbors=20, novelty=True).fit(ZA)
+        score = lambda X, train=False: m.score_samples(sc.transform(X))
+thr = np.percentile(score(XA, train=True), 1)   # A의 하위 1%를 경계로 삼는다
 print(f"[{a.model}] 기준선: A 정상 플로우 {len(A)}개, 평소 목적지 {len(known_dst)}곳, 경계 점수 {thr:.3f}")
 
 out = []

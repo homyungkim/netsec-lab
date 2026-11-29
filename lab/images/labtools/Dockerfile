@@ -12,6 +12,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         nftables tcpdump tshark nmap hping3 netcat-openbsd socat \
         curl dnsutils openssl openssh-server openssh-client sshpass \
         dnsmasq python3 python3-scapy python3-aiosmtpd python3-pip python3-venv \
+        python3-cryptography \
         less vim-tiny jq procps \
     && rm -rf /var/lib/apt/lists/*
 
