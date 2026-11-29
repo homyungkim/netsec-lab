@@ -44,7 +44,18 @@ if (-not $wslOk) {
   Start-Process wsl.exe -ArgumentList '--install','--no-distribution' -Verb RunAs -Wait
   Say "재부팅한 뒤 설치 프로그램을 다시 실행하세요."; Stop-Transcript | Out-Null; exit 10
 }
-wsl.exe --update *> $null
+# wsl --update는 새 버전이 있으면 수백 MB를 받고 관리자 설치를 시도해 몇 분씩 걸린다(2026-11-29 시험: 6분 반, 변화 없음).
+# 그래서 WSL이 2.1.5보다 낮거나 --version이 없는 옛 inbox WSL일 때만 부른다.
+$MinWsl = [version]'2.1.5'
+$wslVer = $null
+try {
+  $vout = (wsl.exe --version 2>$null | Out-String) -replace "`0", ''
+  if ($LASTEXITCODE -eq 0 -and $vout -match '(\d+\.\d+\.\d+(\.\d+)?)') { $wslVer = [version]$Matches[1] }
+} catch { $wslVer = $null }
+if ($null -eq $wslVer -or $wslVer -lt $MinWsl) {
+  Say "WSL을 업데이트합니다(수 분 걸릴 수 있음). 지금 버전: $(if ($wslVer) { $wslVer } else { '확인 안 됨' })" "Yellow"
+  wsl.exe --update *> $null
+} else { Say "WSL $wslVer" }
 wsl.exe --set-default-version 2 *> $null
 
 Write-Host "`n[3/6] 배포판 가져오기"

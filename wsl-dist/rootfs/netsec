@@ -149,7 +149,8 @@ cmd_selftest() {
   local memk; memk="$(awk '/MemTotal/{print $2}' /proc/meminfo)"
   echo "{\"release\":\"$RELEASE\",\"kernel\":\"$(uname -r)\",\"results\":[" > "$json"
   run1() { local name="$1"; shift; local t0=$(date +%s) log rc p f
-    log="$(bash "$@" 2>&1)"; rc=$?
+    log="$(bash "$@" 2>&1 </dev/null)"; rc=$?
+    printf '%s\n' "$log" > "${json%.json}-$name.log"   # 실패 줄을 나중에 볼 수 있게 장별 기록을 남긴다
     p="$(echo "$log" | grep -c '^\[통과\]')"; f="$(echo "$log" | grep -c '^\[실패\]')"
     say "$(printf '%-6s 통과 %2d · 실패 %2d · %4ss' "$name" "$p" "$f" "$(( $(date +%s)-t0 ))")"
     [ $first -eq 1 ] && first=0 || echo "," >> "$json"
@@ -160,9 +161,16 @@ cmd_selftest() {
   for n in $CHAPTERS; do
     local c="ch$n"; [ -f "labs/$c/check.sh" ] || continue
     if [ "$c" = ch08 ] && [ "$all" != "--all" ] && [ "$memk" -lt 7000000 ]; then say "ch08   건너뜀(메모리 8GB 미만, --all로 강제)"; continue; fi
-    if [ "$c" = ch08 ]; then docker compose -f compose.yaml down --remove-orphans >/dev/null 2>&1; bash labs/ch08/up.sh >/dev/null 2>&1; fi
+    if [ "$c" = ch08 ]; then
+      docker compose -f compose.yaml down --remove-orphans >/dev/null 2>&1
+      bash labs/ch08/up.sh > "$LAB/captures/selftest-ch08-up.log" 2>&1 || { say "ch08   클러스터 준비 실패(captures/selftest-ch08-up.log)"; bash labs/ch08/down.sh >/dev/null 2>&1; docker compose -f compose.yaml up -d >/dev/null 2>&1; continue; }
+    elif [ -f "labs/$c/compose.yaml" ]; then
+      # 장별 추가 구성을 먼저 올린다(netsec lab chNN 과 같다). 확인 스크립트가 스스로 올리지 않는 장(7장 등)이 있다.
+      docker compose -f compose.yaml -f "labs/$c/compose.yaml" up -d --remove-orphans >/dev/null 2>&1; sleep 15
+    fi
     run1 "$c" "labs/$c/check.sh"
-    if [ "$c" = ch08 ]; then bash labs/ch08/down.sh >/dev/null 2>&1; docker compose -f compose.yaml up -d >/dev/null 2>&1; sleep 5; fi
+    if [ "$c" = ch08 ]; then bash labs/ch08/down.sh >/dev/null 2>&1; docker compose -f compose.yaml up -d >/dev/null 2>&1; sleep 5
+    elif [ -f "labs/$c/compose.yaml" ]; then docker compose -f compose.yaml up -d --remove-orphans >/dev/null 2>&1; sleep 5; fi
   done
   echo "]}" >> "$json"; say "결과: $json"
 }
