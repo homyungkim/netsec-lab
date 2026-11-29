@@ -87,6 +87,8 @@ if (-not $SkipShortcuts) {
   $sh = New-Object -ComObject WScript.Shell
   $l = $sh.CreateShortcut("$menu\NetSec Lab 터미널.lnk"); $l.TargetPath = "$env:WINDIR\System32\wsl.exe"; $l.Arguments = "-d $Distro --cd ~"; $l.Save()
   $l = $sh.CreateShortcut("$menu\실습 결과 폴더.lnk"); $l.TargetPath = "\\wsl.localhost\$Distro\home\student\netsec-lab\captures"; $l.Save()
+  $g = Get-ChildItem "$InstallDir\NetSecLab-Guide-*.pdf" -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($g) { $l = $sh.CreateShortcut("$menu\실습 안내서.lnk"); $l.TargetPath = $g.FullName; $l.Save() }
   $l = $sh.CreateShortcut("$menu\NetSec Lab 제거.lnk"); $l.TargetPath = "powershell.exe"; $l.Arguments = "-ExecutionPolicy Bypass -File `"$InstallDir\uninstall.ps1`""; $l.Save()
   $u = Join-Path $PSScriptRoot "uninstall.ps1"; if (-not (Test-Path "$InstallDir\uninstall.ps1")) { Copy-Item $u "$InstallDir\uninstall.ps1" }
   Say "시작 메뉴 > NetSec Lab"
@@ -94,4 +96,5 @@ if (-not $SkipShortcuts) {
 Stop-Transcript | Out-Null
 if ($rc -ne 0) { Write-Host "`n설치는 끝났지만 진단에서 문제가 나왔습니다. 위 '문제' 줄과 설치 기록($log)을 확인하세요." -ForegroundColor Yellow; exit 20 }
 Write-Host "`n설치가 끝났습니다. 시작 메뉴의 'NetSec Lab 터미널'을 열고 netsec start 를 입력하세요." -ForegroundColor Green
+Write-Host "사용법은 시작 메뉴 > NetSec Lab > 실습 안내서에 있습니다."
 Write-Host "Wireshark가 없으면 https://www.wireshark.org/download.html 에서 설치하세요."

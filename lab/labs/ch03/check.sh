@@ -38,13 +38,13 @@ d rogue-acme sh -c 'openssl x509 -in /etc/letsencrypt/live/intra.hanbit.test/ful
 rm_cert www.hanbit.test; acme www.hanbit.test || true
 if d rogue-acme test -f /etc/letsencrypt/live/www.hanbit.test/fullchain.pem; then ng "rogue가 남의 이름 www.hanbit.test를 받아 버림"; else ok "rogue는 남의 이름(www.hanbit.test)은 받지 못함"; fi
 # 방어: 발급 이름 허용 목록
-bash instructor/ch03/name-policy.sh apply >/dev/null 2>&1
+bash labs/ch03/name-policy.sh apply >/dev/null 2>&1
 for i in $(seq 1 20); do d rogue curl -s --noproxy '*' -k https://10.20.30.30:9000/health 2>/dev/null | grep -q ok && break; sleep 1; done
 rm_cert intra.hanbit.test
 if acme intra.hanbit.test 2>&1 | grep -qi "will not issue"; then ok "방어: 허용 목록을 걸면 CA가 intra.hanbit.test 발급을 거부"; else ng "이름 정책이 intra를 막지 못함"; fi
 rm_cert www.hanbit.test; acme www.hanbit.test
 d rogue-acme test -f /etc/letsencrypt/live/www.hanbit.test/fullchain.pem \
   && ng "정책 적용 후 rogue가 www를 받아 버림" || ok "정책 적용 뒤에도 rogue는 www를 못 받음"
-bash instructor/ch03/name-policy.sh restore >/dev/null 2>&1
+bash labs/ch03/name-policy.sh restore >/dev/null 2>&1
 
 summary

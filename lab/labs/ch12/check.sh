@@ -24,12 +24,14 @@ pacs_round ""
 grep -q '받은 검사 5건' /tmp/ch12-q2.log && ok "PACS 검사 없음: 같은 망의 누구나 환자 검사 목록 5건을 받음" || ng "검사 없는 PACS 결과가 다름"
 pacs_round "--check"
 grep -q '받은 검사 5건' /tmp/ch12-q1.log && grep -q '모르는 AE 이름' /tmp/ch12-pacs.log && grep -q 'AE 이름과 주소가 맞지 않음' /tmp/ch12-pacs.log && ok "PACS 검사 켬: CT01(10.81.0.30)만 응답, rogue는 AE 이름을 가장해도 거부" || ng "검사 켠 PACS 결과가 다름"
-# --- 추천 실습: 학생이 쓰는 탐지 감시기와 HMAC 검증 ---
-d brk python3 /lab/instructor/ch12/verify_tag.py --selftest >/dev/null 2>&1 && ok "HMAC 검증: 정상 키는 통과, 틀린 키와 키 없는 위조는 거부" || ng "HMAC 검증 자가 시험 실패"
-( docker compose $C exec -T brk python3 /lab/instructor/ch12/goose_monitor.py --secs 10 > /tmp/ch12-mon.log 2>&1 & ); sleep 1
+# --- 따라 하기 5·6단계: 학생이 빈칸을 채운 HMAC 검증과 탐지 감시기 ---
+# 학생 파일(labs/ch12)을 쓴다. NETSEC_ANSWERS=1이고 교수자 자료가 있으면 모범 답안으로 돌린다.
+V=labs/ch12; [ "${NETSEC_ANSWERS:-0}" = 1 ] && [ -f instructor/ch12/verify_tag.py ] && V=instructor/ch12
+d brk python3 /lab/$V/verify_tag.py --selftest >/dev/null 2>&1 && ok "HMAC 검증: 정상 키는 통과, 틀린 키와 키 없는 위조는 거부" || ng "HMAC 검증 실패 ($V/verify_tag.py의 빈칸을 5단계대로 채운다)"
+( docker compose $C exec -T brk python3 /lab/$V/goose_monitor.py --secs 10 > /tmp/ch12-mon.log 2>&1 & ); sleep 1
 ( docker compose $C exec -T ied1 python3 /lab/labs/ch12/goose_pub.py --secs 8 >/dev/null 2>&1 & ); sleep 3
 d rogue python3 /lab/labs/ch12/goose_spoof.py >/dev/null; sleep 8
-grep -q 'stNum 비정상 도약' /tmp/ch12-mon.log && ok "탐지 감시기: 위조 트립의 stNum 비정상 도약을 경보" || ng "감시기가 도약을 못 잡음"
+grep -q 'stNum 비정상 도약' /tmp/ch12-mon.log && ok "탐지 감시기: 위조 트립의 stNum 비정상 도약을 경보" || ng "감시기가 도약을 못 잡음 ($V/goose_monitor.py의 빈칸을 6단계대로 채운다)"
 
 # --- 3부: BACnet/IP 우선순위 배열과 주소 허용 목록 ---
 docker compose $C up -d bms ahu >/dev/null 2>&1; sleep 1

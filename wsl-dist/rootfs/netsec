@@ -145,7 +145,10 @@ cmd_doctor() {
 }
 
 cmd_selftest() {
-  need_docker; need_lab; local all="${1:-}" json="$LAB/captures/selftest-$(date +%Y%m%d-%H%M).json" first=1
+  need_docker; need_lab
+  # 교수자 자료(instructor/)를 실습 폴더에 풀어 두었으면 학생 답안 대신 모범 답안으로 점검한다.
+  [ -d "$LAB/instructor" ] && export NETSEC_ANSWERS=1
+  local all="${1:-}" json="$LAB/captures/selftest-$(date +%Y%m%d-%H%M).json" first=1
   local memk; memk="$(awk '/MemTotal/{print $2}' /proc/meminfo)"
   echo "{\"release\":\"$RELEASE\",\"kernel\":\"$(uname -r)\",\"results\":[" > "$json"
   run1() { local name="$1"; shift; local t0=$(date +%s) log rc p f

@@ -23,7 +23,7 @@ echo "$c" | grep -qE '경보 ([0-9]+)건 가운데 .* ([1-9][0-9]*)건' && [ "$(
   && ok "상관 분석: 모든 Suricata 경보가 Community ID로 Zeek 연결에 이어짐" || ng "Community ID 연결 누락"
 x pc sh /lab/labs/ch05/beacon.sh 1 0 >/dev/null 2>&1
 x pc curl -s --noproxy '*' -m 4 -o /dev/null http://203.0.113.20/ && ok "봉쇄 전: PC -> C2 통신 가능" || ng "봉쇄 전인데 C2 통신 불가"
-x router sh /lab/instructor/ch15/contain.sh >/dev/null
+x router sh /lab/labs/ch15/contain.sh >/dev/null
 x pc curl -s --noproxy '*' -m 4 -o /dev/null http://203.0.113.20/ && ng "봉쇄 후에도 C2 통신 가능" || ok "봉쇄 후: PC -> C2 차단"
 ( x pc sh /lab/labs/ch05/beacon.sh 3 2 >/dev/null 2>&1 ); sleep 4
 n=$(x router nft list chain inet lab forward | grep CONTAIN | grep -o 'packets [0-9]*' | awk '{s+=$2} END{print s+0}')

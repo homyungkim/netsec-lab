@@ -15,8 +15,11 @@ docker compose $C logs plc 2>/dev/null | grep -q '안전 한계 초과' && ok "P
 d hmi python3 /lab/labs/ch11/forge_write.py 600 >/dev/null
 sleep 22
 rm -rf captures/ch11/suri; mkdir -p captures/ch11/suri
-docker run --rm -v "$PWD/captures:/captures" -v "$PWD/instructor/ch11:/rules:ro" --entrypoint suricata jasonish/suricata:8.0 \
-  -r /captures/ch11/modbus.pcap -k none -S /rules/modbus.rules -l /captures/ch11/suri \
+# 학생 규칙(captures/ch11/my.rules, 9단계)을 쓴다. 없고 교수자 자료가 있으면 모범 답안을 쓴다.
+R=captures/ch11/my.rules; { [ "${NETSEC_ANSWERS:-0}" = 1 ] || [ ! -f "$R" ]; } && [ -f instructor/ch11/modbus.rules ] && R=instructor/ch11/modbus.rules
+if [ -f "$R" ]; then echo "    규칙 파일: $R"; else echo "    captures/ch11/my.rules가 없습니다. 따라 하기 9단계에서 규칙을 쓴 뒤 다시 실행하세요."; R=captures/empty.rules; : > "$R"; fi
+docker run --rm -v "$PWD/captures:/captures" -v "$PWD/$(dirname "$R"):/rules:ro" --entrypoint suricata jasonish/suricata:8.0 \
+  -r /captures/ch11/modbus.pcap -k none -S "/rules/$(basename "$R")" -l /captures/ch11/suri \
   --set app-layer.protocols.modbus.enabled=yes --set stream.midstream=true >/dev/null 2>&1
 c=$(grep -c '"signature_id":1011001' captures/ch11/suri/eve.json 2>/dev/null)
 [ "${c:-0}" -ge 1 ] && ok "Suricata Modbus 규칙이 위조 쓰기(FC6)를 탐지 (${c}건)" || ng "Modbus 쓰기 탐지 실패"

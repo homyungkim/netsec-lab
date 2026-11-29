@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# 실습 5 확인: 모범 답안 규칙을 캡처 파일에 다시 돌려 세 경보가 모두 나오는지, Zeek로 비콘 간격을 찾는지
+# 실습 5 확인: 학생이 쓴 규칙(labs/ch05/local.rules)을 캡처 파일에 다시 돌려 세 경보가 모두 나오는지, Zeek로 비콘 간격을 찾는지
+# local.rules가 없고 교수자 자료(instructor/ch05)가 있으면 모범 답안으로 돌린다.
 cd "$(dirname "$0")/../.." && . checks/lib.sh
 lab_base
 bash labs/ch05/traffic.sh
 rm -rf captures/ch05/suri captures/ch05/zeek; mkdir -p captures/ch05/suri captures/ch05/zeek
-docker run --rm -v "$PWD/captures:/captures" -v "$PWD/instructor/ch05:/rules:ro" --entrypoint suricata jasonish/suricata:8.0 \
-  -r /captures/ch05/ch05.pcap -k none -S /rules/solution.rules -l /captures/ch05/suri \
+R=labs/ch05/local.rules; { [ "${NETSEC_ANSWERS:-0}" = 1 ] || [ ! -f "$R" ]; } && [ -f instructor/ch05/solution.rules ] && R=instructor/ch05/solution.rules
+if [ -f "$R" ]; then echo "    규칙 파일: $R"; else echo "    labs/ch05/local.rules가 없습니다. 따라 하기 3·4·7단계에서 규칙을 쓴 뒤 다시 실행하세요."; R=captures/empty.rules; : > "$R"; fi
+docker run --rm -v "$PWD/captures:/captures" -v "$PWD/$(dirname "$R"):/rules:ro" --entrypoint suricata jasonish/suricata:8.0 \
+  -r /captures/ch05/ch05.pcap -k none -S "/rules/$(basename "$R")" -l /captures/ch05/suri \
   --set vars.address-groups.HOME_NET=[198.51.100.0/24,10.20.30.0/24] >/dev/null 2>&1
 for sid in 1005001 1005002 1005003; do
   c=$(grep -c "\"signature_id\":$sid" captures/ch05/suri/eve.json 2>/dev/null)

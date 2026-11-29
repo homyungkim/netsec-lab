@@ -2,8 +2,8 @@
 # 실습 7 (학생 작성): 두 번째 서비스 files-ssh(10.20.30.20:22)를 만들고,
 # 관리자 신원(#admins)에게만 Dial을 허가한다. remote(#staff)는 이 서비스에 닿지 못한다.
 # 핵심: ZTNA 정책은 서비스마다, 신원 속성마다 따로 준다. 한 서비스를 열어도 다른 서비스는 닫혀 있다.
-#   bash instructor/ch07/files-ssh.sh up      # 서비스·관리자 신원·정책 생성 + 비교
-#   bash instructor/ch07/files-ssh.sh down
+#   bash labs/ch07/files-ssh.sh up      # 서비스·관리자 신원·정책 생성 + 비교
+#   bash labs/ch07/files-ssh.sh down
 . "$(dirname "$0")/../../labs/ch07/lib.sh"
 ZPW=lab-only-ziti-2027
 login="ziti edge login ziti.netsec.test:1280 -u admin -p $ZPW -y >/dev/null"

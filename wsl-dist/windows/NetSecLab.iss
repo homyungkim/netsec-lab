@@ -1,5 +1,6 @@
-; Inno Setup 6 스크립트: NetSecLab-Setup-<판>.exe
-; 컴파일: ISCC.exe NetSecLab.iss  (같은 폴더에 netsec-lab-rootfs.tar, install.ps1, uninstall.ps1)
+﻿; Inno Setup 6 스크립트: NetSecLab-Setup-<판>.exe
+; 컴파일: ISCC.exe NetSecLab.iss  (같은 폴더에 netsec-lab-rootfs.tar, install.ps1, uninstall.ps1, NetSecLab-Guide-<판>.pdf)
+; 보통은 GitHub Actions release 워크플로의 installer 작업이 만든다. 이 파일은 UTF-8(BOM)으로 저장한다(Inno Setup이 한글을 바르게 읽게).
 ; 이미지 묶음(약 5~6GB)은 설치 파일 안에 넣지 않는다. 오프라인 패키지는 Setup.exe 옆 bundles\ 폴더에 두고 함께 압축해 배포한다.
 ; bundles\ 가 없으면 설치 스크립트가 교재 레지스트리에서 받는다.
 ; 1.0은 코드 서명을 하지 않는다(2026-11-29 결정). SHA-256 값을 자료실에 함께 싣는다.
@@ -18,7 +19,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19045
 OutputBaseFilename=NetSecLab-Setup-{#AppVer}
-Compression=none
+Compression=lzma2/normal
+SolidCompression=yes
 DiskSpanning=no
 Uninstallable=yes
 UninstallDisplayName=NetSec Lab {#AppVer}
@@ -30,6 +32,7 @@ Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
 [Files]
 Source: "install.ps1";   DestDir: "{app}\setup"; Flags: ignoreversion
 Source: "uninstall.ps1"; DestDir: "{app}";       Flags: ignoreversion
+Source: "NetSecLab-Guide-{#AppVer}.pdf"; DestDir: "{app}"; Flags: ignoreversion
 Source: "netsec-lab-rootfs.tar"; DestDir: "{app}\setup"; Flags: ignoreversion deleteafterinstall
 
 [Run]

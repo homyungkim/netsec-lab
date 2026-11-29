@@ -7,3 +7,6 @@ netsec text eol=lf
 *.nft text eol=lf
 *.ps1 text eol=crlf
 *.iss text eol=crlf
+*.pcap binary
+lab/labs/ch10/reference/**/conn.log text eol=lf
+*.pdf binary

@@ -19,7 +19,7 @@ bash drops.sh 50 | grep -q "intruder.*db.*DROPPED\|intruder.*-> shop/db"; ok $? 
 kubectl -n shop wait --for=condition=Ready pod/metadata --timeout=90s >/dev/null 2>&1
 [ "$(code intruder metadata)" = 200 ]; ok $? "SSRF 전: intruder가 메타데이터 서비스에 닿는다(200)"
 kubectl -n shop exec intruder -- sh -c "curl -s -m 3 http://metadata/latest/meta-data/iam/security-credentials/shop-node-role" 2>/dev/null | grep -q ASIAEXAMPLELABKEY; ok $? "SSRF 전: intruder가 임시 자격 증명을 빼냄"
-EG=../../instructor/ch08/egress.yaml; [ -f "$EG" ] || EG=egress.yaml   # 학생판: 학생이 채운 egress.yaml
+EG=egress.yaml
 kubectl apply -f "$EG" >/dev/null 2>&1; sleep 6
 [ "$(code intruder metadata)" != 200 ]; ok $? "egress 기본 거부 후: intruder -> 메타데이터 차단"
 [ "$(code intruder backend)" = 200 ]; ok $? "egress 기본 거부 후: 정상 경로 frontend -> backend 유지"

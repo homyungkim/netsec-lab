@@ -1,7 +1,8 @@
 # 교재 실습실 이미지·배포판·오프라인 묶음 빌드
 # - 수동 실행(workflow_dispatch) 또는 v2027.1 같은 태그를 올리면 돈다.
 # - 이미지는 ghcr.io/<계정>/netsec-lab/<이름> 으로 올린다. 이름은 images.lock의 지역 이름에서 / 와 : 를 _ 로 바꾼 것이다.
-# - 처음 올린 뒤 GitHub 프로필 > Packages 에서 각 패키지의 공개 범위를 Public 으로 한 번 바꿔야 학생이 로그인 없이 받는다.
+# - 공개 저장소라 패키지도 공개로 만들어진다(2026-11-29 익명 pull 확인).
+# - installer 작업이 Windows에서 Inno Setup으로 NetSecLab-Setup-<판>.exe를 만든다(실습 안내서 PDF 포함).
 name: release
 on:
   workflow_dispatch:
@@ -67,13 +68,44 @@ jobs:
           gzip -9 -k netsec-lab-rootfs.tar && sha256sum netsec-lab-rootfs.tar.gz > netsec-lab-rootfs.tar.gz.sha256
       - uses: actions/upload-artifact@v4
         with: { name: rootfs, path: "netsec-lab-rootfs.tar.gz*", retention-days: 7 }
+  guide:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 실습 안내서 PDF
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q pandoc fonts-noto-cjk
+          bash docs/build-guide.sh "$RELEASE"
+      - uses: actions/upload-artifact@v4
+        with: { name: guide, path: "docs/NetSecLab-Guide-*.pdf", retention-days: 7 }
+  installer:
+    needs: [ rootfs, guide ]
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: rootfs, path: rootfs }
+      - uses: actions/download-artifact@v4
+        with: { name: guide, path: docs }
+      - name: Inno Setup 설치
+        run: choco install innosetup -y --no-progress
+      - name: 설치 파일 만들기
+        shell: bash
+        run: |
+          set -e
+          gzip -dc rootfs/netsec-lab-rootfs.tar.gz > wsl-dist/windows/netsec-lab-rootfs.tar
+          cp docs/NetSecLab-Guide-$RELEASE.pdf wsl-dist/windows/
+          "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" //Qp //O"$PWD/setup" wsl-dist/windows/NetSecLab.iss
+          cd setup && sha256sum NetSecLab-Setup-$RELEASE.exe > NetSecLab-Setup-$RELEASE.exe.sha256 && cat *.sha256 && ls -l
+      - uses: actions/upload-artifact@v4
+        with: { name: installer, path: "setup/*", retention-days: 7 }
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [ images, rootfs ]
+    needs: [ images, rootfs, guide, installer ]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/download-artifact@v4
         with: { path: dist, merge-multiple: true }
       - name: Release에 올리기
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
-        run: gh release create "${{ github.ref_name }}" dist/* --repo "${{ github.repository }}" --title "NetSec Lab ${{ github.ref_name }}" --notes "SHA-256 값은 각 .sha256 파일에 있다."
+        run: gh release create "${{ github.ref_name }}" dist/* --repo "${{ github.repository }}" --title "NetSec Lab ${{ github.ref_name }}" --notes "학생은 NetSecLab-Setup-${{ env.RELEASE }}.exe 하나만 받아 실행한다. 실습 안내서는 NetSecLab-Guide-${{ env.RELEASE }}.pdf. SHA-256 값은 각 .sha256 파일에 있다."
