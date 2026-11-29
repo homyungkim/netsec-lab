@@ -10,3 +10,4 @@ netsec text eol=lf
 *.pcap binary
 lab/labs/ch10/reference/**/conn.log text eol=lf
 *.pdf binary
+wsl-dist/windows/*.txt text eol=crlf

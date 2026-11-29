@@ -1,5 +1,6 @@
 # 장별 확인 스크립트가 함께 쓰는 함수
 pass=0; fail=0
+bash scripts/captures-dirs.sh   # 결과 폴더를 실습 계정 소유로(컨테이너가 root로 만들지 않게)
 ok()  { echo "[통과] $1"; pass=$((pass+1)); }
 ng()  { echo "[실패] $1"; fail=$((fail+1)); }
 x()   { docker compose exec -T "$@" ; }

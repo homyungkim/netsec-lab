@@ -128,4 +128,7 @@ jobs:
         with: { path: dist, merge-multiple: true }
       - name: Release에 올리기
         env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
-        run: gh release create "${{ github.ref_name }}" dist/* --repo "${{ github.repository }}" --title "NetSec Lab ${{ github.ref_name }}" --notes "학생은 NetSecLab-Setup-${{ env.RELEASE }}.exe 하나만 받아 실행한다. 실습 안내서는 NetSecLab-Guide-${{ env.RELEASE }}.pdf. SHA-256 값은 각 .sha256 파일에 있다."
+        run: |
+          # 같은 태그를 다시 올리면(수정 빌드) 이전 릴리스를 지우고 새로 만든다. 태그는 남긴다.
+          gh release delete "${{ github.ref_name }}" --repo "${{ github.repository }}" --yes || true
+          gh release create "${{ github.ref_name }}" dist/* --repo "${{ github.repository }}" --title "NetSec Lab ${{ github.ref_name }}" --notes "학생은 NetSecLab-Setup-${{ env.RELEASE }}.exe 하나만 받아 실행한다. 실습 안내서는 NetSecLab-Guide-${{ env.RELEASE }}.pdf. SHA-256 값은 각 .sha256 파일에 있다."

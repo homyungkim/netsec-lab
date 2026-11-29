@@ -41,11 +41,11 @@ EOF
 cmd_init() {
   if [ -f "$LAB/compose.yaml" ]; then say "실습실 폴더가 이미 있습니다: $LAB"; return 0; fi
   [ -d "$SRC" ] || die "배포판에 실습 파일이 없습니다: $SRC"
-  mkdir -p "$LAB" && cp -a "$SRC/." "$LAB/" && mkdir -p "$LAB/captures"
+  mkdir -p "$LAB" && cp -a "$SRC/." "$LAB/" && mkdir -p "$LAB/captures" && (cd "$LAB" && bash scripts/captures-dirs.sh)
   say "실습실 폴더를 만들었습니다: $LAB"
 }
 
-cmd_start() { need_docker; need_lab; docker compose -f compose.yaml up -d --remove-orphans && rm -f "$(state_file)" && say "기본 실습실을 올렸습니다. 'netsec check'로 점검하세요."; }
+cmd_start() { need_docker; need_lab; bash scripts/captures-dirs.sh; docker compose -f compose.yaml up -d --remove-orphans && rm -f "$(state_file)" && say "기본 실습실을 올렸습니다. 'netsec check'로 점검하세요."; }
 cmd_stop()  { need_docker; need_lab; local c; c="$(cat "$(state_file)" 2>/dev/null || true)"; docker compose $(files_for "$c") down --remove-orphans; }
 cmd_lab() {
   [ -n "${1:-}" ] || die "장 번호를 주세요. 예: netsec lab ch03"
@@ -56,6 +56,7 @@ cmd_lab() {
     docker compose -f compose.yaml down --remove-orphans >/dev/null 2>&1
     bash labs/ch08/up.sh; echo ch08 > "$(state_file)"; return
   fi
+  bash scripts/captures-dirs.sh
   docker compose $(files_for "$c") up -d --remove-orphans && echo "$c" > "$(state_file)" && say "$c 구성을 올렸습니다. 'netsec check $c'로 확인하세요."
 }
 cmd_check() {
@@ -69,7 +70,9 @@ cmd_reset() {
   [ -f labs/ch08/down.sh ] && kind get clusters 2>/dev/null | grep -qx netsec-ch08 && bash labs/ch08/down.sh
   local all="-f compose.yaml"; for f in labs/ch*/compose.yaml; do all="$all -f $f"; done
   docker compose $all down --remove-orphans -v >/dev/null 2>&1
+  bash scripts/captures-dirs.sh   # root 소유 결과도 지울 수 있게 소유자부터 되돌린다
   find captures -mindepth 1 -maxdepth 1 ! -name 'doctor-*' -exec rm -rf {} + 2>/dev/null
+  bash scripts/captures-dirs.sh
   rm -f "$(state_file)"; docker compose -f compose.yaml up -d && say "기본 상태로 되돌렸습니다."
 }
 cmd_shell()  { need_docker; need_lab; docker compose exec "${1:-attacker}" bash; }

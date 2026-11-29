@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 실습 1 확인: 기본 실습실 점검 + 캡처 파일에 HTTP·DNS가 들어 있는지
 cd "$(dirname "$0")/../.." && . checks/lib.sh
+lab_base
 
 bash checks/base.sh >/tmp/ch01-base.txt 2>&1 && ok "기본 실습실 점검(checks/base.sh) 전 항목 통과" || ng "기본 실습실 점검 실패: 결과는 /tmp/ch01-base.txt"
 ( x router sh /lab/labs/ch01/capture.sh >/dev/null 2>&1 & )

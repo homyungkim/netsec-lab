@@ -19,6 +19,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19045
 OutputBaseFilename=NetSecLab-Setup-{#AppVer}
+LicenseFile=실습수칙.txt
 Compression=lzma2/normal
 SolidCompression=yes
 DiskSpanning=no

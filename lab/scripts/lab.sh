@@ -10,9 +10,9 @@ cd "$(dirname "$0")/.."
 files="-f compose.yaml"
 [ -n "${2:-}" ] && [ -f "labs/$2/compose.yaml" ] && files="$files -f labs/$2/compose.yaml"
 case "${1:-}" in
-  up)    docker compose $files up -d --build ;;
+  up)    bash scripts/captures-dirs.sh; docker compose $files up -d --build ;;
   check) if [ -n "${2:-}" ]; then bash "labs/$2/check.sh"; else bash checks/base.sh; fi ;;
-  reset) docker compose down --remove-orphans -v; rm -rf captures/*/; docker compose up -d ;;
+  reset) docker compose down --remove-orphans -v; bash scripts/captures-dirs.sh; rm -rf captures/*/; bash scripts/captures-dirs.sh; docker compose up -d ;;
   down)  docker compose down --remove-orphans ;;
   shell) docker compose exec "${2:-attacker}" bash ;;
   *)     sed -n '2,9p' "$0" ;;

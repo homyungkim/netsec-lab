@@ -222,6 +222,7 @@ pcap 파일은 Windows의 Wireshark로 바로 연다. 배포판이 꺼져 있으
 | 이미지 받기 실패 | 네트워크 끊김, 학교·회사 프록시 | netsec pull을 다시 실행하거나 오프라인 묶음을 netsec load로 적재 |
 | "Docker Engine이 응답하지 않습니다" | 배포판의 Docker가 아직 뜨지 않음 | sudo systemctl start docker |
 | 8장 클러스터가 뜨지 않음 | 메모리 부족 | 다른 프로그램을 닫고 netsec reset 뒤 다시 netsec lab ch08 |
+| captures 아래에서 "Permission denied" | 컨테이너가 root로 만든 결과 폴더 | bash scripts/captures-dirs.sh 또는 netsec reset |
 | 결과 폴더가 열리지 않음 | 배포판이 꺼져 있음 | NetSec Lab 터미널을 먼저 연다 |
 | 숫자가 책과 다름 | 무작위 간격, 실행 환경 | 확인 스크립트는 크기 관계를 본다. 각 장 "막히는 곳"을 참고 |
 
