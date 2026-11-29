@@ -1,0 +1,7 @@
+# 실습 7: 외부망에서 DMZ의 VPN·ZTNA 게이트웨이까지만 연다.
+insert rule inet lab forward iifname "ext0" oifname "dmz0" ip daddr 198.51.100.20 udp dport 51820 accept
+insert rule inet lab forward iifname "ext0" oifname "dmz0" ip daddr 198.51.100.30 tcp dport { 1280, 3022 } accept
+# VPN 게이트웨이는 내부망 전체로 들어갈 수 있다. 이 규칙의 카운터가 "DMZ에서 내부로 들어온 새 연결" 수다.
+insert rule inet lab forward iifname "dmz0" oifname "int0" ip saddr 198.51.100.20 ct state new counter accept comment "vpn-to-int"
+# Ziti 쪽은 내부망으로 들어오는 규칙이 없다. 내부의 터널러가 바깥(DMZ)으로 연결할 뿐이고,
+# 이는 기본 정책의 "내부망 -> 어디든 허용"으로 이미 열려 있다.

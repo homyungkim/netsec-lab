@@ -1,0 +1,42 @@
+# 실습 11 추가 구성: OT 망(Purdue 1단계)을 붙이고, 내부망의 HMI만 PLC에 닿게 하는 컨듀잇을 만든다.
+#   ot  10.40.0.0/24  : PLC 10.40.0.10 (Modbus/TCP 502)
+#   int 10.20.30.40   : HMI (1초마다 PLC 값을 읽는다)
+# 실행: docker compose -f compose.yaml -f labs/ch11/compose.yaml up -d
+services:
+  router:
+    environment:
+      LAB_GW: ""
+      LAB_NFT_EXTRA: /lab/labs/ch11/conduit.nft
+    networks:
+      ot: { ipv4_address: 10.40.0.254, interface_name: ot0 }
+
+  plc:
+    image: netsec-lab/ch11-ot:2027.1
+    hostname: plc
+    cap_add: [NET_ADMIN]
+    environment: { LAB_GW: 10.40.0.254 }
+    volumes: [ "./:/lab:ro", "./captures:/captures" ]
+    command: ["python3", "/lab/labs/ch11/plc.py"]
+    networks:
+      ot: { ipv4_address: 10.40.0.10 }
+    depends_on: [router]
+
+  hmi:
+    image: netsec-lab/ch11-ot:2027.1
+    hostname: hmi
+    cap_add: [NET_ADMIN, NET_RAW]
+    environment: { LAB_GW: 10.20.30.254 }
+    volumes: [ "./:/lab:ro", "./captures:/captures" ]
+    command: ["python3", "/lab/labs/ch11/hmi.py"]
+    networks:
+      int: { ipv4_address: 10.20.30.40 }
+    depends_on: [plc]
+
+networks:
+  ot:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.gateway_mode_ipv4: "nat-unprotected"
+    ipam: { config: [ { subnet: 10.40.0.0/24 } ] }

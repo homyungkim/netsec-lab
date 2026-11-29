@@ -1,0 +1,18 @@
+# 실습 2 추가 구성: 공격자가 내부망에 꽂힌 노트북 한 대를 얻었다고 가정한다.
+# 실행: docker compose -f compose.yaml -f labs/ch02/compose.yaml up -d
+services:
+  insider:
+    image: netsec-lab/labtools:2027.1
+    hostname: insider
+    cap_add: [NET_ADMIN, NET_RAW]
+    volumes: [ "./:/lab:ro", "./captures:/captures" ]
+    environment: { LAB_GW: 10.20.30.254 }
+    # 가로챈 패킷을 원래 목적지로 넘겨준다(중간자). 넘겨주지 않으면 PC의 통신이 끊긴다.
+    # ICMP 리다이렉트를 끄지 않으면 insider가 "라우터로 직접 가라"고 PC에 알려 버린다.
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.send_redirects: "0"
+      net.ipv4.conf.default.send_redirects: "0"
+    networks:
+      int: { ipv4_address: 10.20.30.66 }
+    depends_on: [router]

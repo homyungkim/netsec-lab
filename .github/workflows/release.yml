@@ -1,0 +1,68 @@
+# 교재 실습실 이미지·배포판·오프라인 묶음 빌드
+# - 수동 실행(workflow_dispatch) 또는 v2027.1 같은 태그를 올리면 돈다.
+# - 이미지는 ghcr.io/<계정>/netsec-lab/<이름> 으로 올린다. 이름은 images.lock의 지역 이름에서 / 와 : 를 _ 로 바꾼 것이다.
+# - 처음 올린 뒤 GitHub 프로필 > Packages 에서 각 패키지의 공개 범위를 Public 으로 한 번 바꿔야 학생이 로그인 없이 받는다.
+name: release
+on:
+  workflow_dispatch:
+  push:
+    tags: [ "v*" ]
+permissions:
+  contents: write
+  packages: write
+env:
+  RELEASE: "2027.1"
+  REGISTRY: ghcr.io/${{ github.repository_owner }}/netsec-lab
+jobs:
+  images:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 디스크 확보
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL; df -h /
+      - name: ghcr 로그인
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: 교재 이미지 빌드
+        run: |
+          docker build -t netsec-lab/labtools:$RELEASE lab/images/labtools
+          docker build -t netsec-lab/ch07:$RELEASE      lab/labs/ch07
+          docker build -t netsec-lab/ch10-ml:$RELEASE   lab/labs/ch10
+          docker build -t netsec-lab/ch11-ot:$RELEASE   lab/labs/ch11
+          docker build -t netsec-lab/ch12-grid:$RELEASE lab/labs/ch12
+          docker build -t netsec-lab/ch13-uav:$RELEASE  lab/labs/ch13
+          docker build -t netsec-lab/ch14-mar:$RELEASE  lab/labs/ch14
+      - name: 외부 이미지 받기
+        run: |
+          grep -v '^#' lab/images.lock | awk 'NF{print $1}' | grep -v '^netsec-lab/' | while read -r i; do docker pull -q "$i"; done
+      - name: 레지스트리에 올리기
+        run: |
+          grep -v '^#' lab/images.lock | awk 'NF{print $1}' | while read -r i; do
+            ref="$REGISTRY/$(echo "$i" | tr '/:' '__'):$RELEASE"
+            docker tag "$i" "$ref" && docker push -q "$ref"
+          done
+      - name: 오프라인 묶음
+        run: |
+          sudo apt-get install -y zstd
+          ZSTD_LEVEL=19 bash wsl-dist/tools/build-bundles.sh out "$RELEASE"
+      - uses: actions/upload-artifact@v4
+        with: { name: bundles, path: out/, retention-days: 7 }
+  rootfs:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: 배포판 rootfs
+        run: |
+          bash wsl-dist/tools/build-rootfs.sh lab netsec-lab-rootfs.tar
+          gzip -9 -k netsec-lab-rootfs.tar && sha256sum netsec-lab-rootfs.tar.gz > netsec-lab-rootfs.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with: { name: rootfs, path: "netsec-lab-rootfs.tar.gz*", retention-days: 7 }
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [ images, rootfs ]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Release에 올리기
+        env: { GH_TOKEN: "${{ secrets.GITHUB_TOKEN }}" }
+        run: gh release create "${{ github.ref_name }}" dist/* --repo "${{ github.repository }}" --title "NetSec Lab ${{ github.ref_name }}" --notes "SHA-256 값은 각 .sha256 파일에 있다."

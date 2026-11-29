@@ -1,0 +1,13 @@
+lab/captures/*
+!lab/captures/.gitkeep
+*.tar
+*.tar.gz
+*.tar.zst
+*.sha256
+bundles/
+out/
+dist/
+*.exe
+__pycache__/
+*.pyc
+.netsec-current

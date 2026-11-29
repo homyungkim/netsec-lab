@@ -1,0 +1,51 @@
+# 실습 11-2 추가 구성: 같은 OT 망에 로봇 제어기와 로봇을 두고 ROS 2(DDS) 메시지를 주고받는다.
+#   ctrl 10.40.0.21 -> robot 10.40.0.20 (/arm/cmd), intruder 10.40.0.66 은 키 저장소가 없는 침입 노드
+# 실행: docker compose -f compose.yaml -f labs/ch11/compose.yaml -f labs/ch11/ros.yaml up -d
+# ROS 이미지에는 tcpdump·ip가 없어서, labtools 컨테이너가 네임스페이스를 잡고 ROS는 그 안에 들어간다.
+x-ros: &ros
+  image: ros:jazzy-ros-core
+  volumes: [ "./:/lab:ro", "./captures:/captures", "sros2-keys:/keys" ]
+  environment:
+    ROS_DOMAIN_ID: "42"
+    RMW_IMPLEMENTATION: rmw_fastrtps_cpp
+  command: ["sleep", "infinity"]
+
+services:
+  robot-net:
+    image: netsec-lab/labtools:2027.1
+    hostname: robot
+    cap_add: [NET_ADMIN, NET_RAW]
+    environment: { LAB_GW: 10.40.0.254 }
+    volumes: [ "./:/lab:ro", "./captures:/captures" ]
+    networks: { ot: { ipv4_address: 10.40.0.20 } }
+  robot:
+    <<: *ros
+    network_mode: "service:robot-net"
+    depends_on: [robot-net]
+  ctrl-net:
+    image: netsec-lab/labtools:2027.1
+    hostname: ctrl
+    cap_add: [NET_ADMIN, NET_RAW]
+    environment: { LAB_GW: 10.40.0.254 }
+    volumes: [ "./:/lab:ro", "./captures:/captures" ]
+    networks: { ot: { ipv4_address: 10.40.0.21 } }
+  ctrl:
+    <<: *ros
+    network_mode: "service:ctrl-net"
+    depends_on: [ctrl-net]
+
+  intruder-net:
+    image: netsec-lab/labtools:2027.1
+    hostname: intruder
+    cap_add: [NET_ADMIN, NET_RAW]
+    environment: { LAB_GW: 10.40.0.254 }
+    volumes: [ "./:/lab:ro", "./captures:/captures" ]
+    networks: { ot: { ipv4_address: 10.40.0.66 } }
+  intruder:            # 키 저장소 볼륨을 붙이지 않는다
+    <<: *ros
+    volumes: [ "./:/lab:ro", "./captures:/captures" ]
+    network_mode: "service:intruder-net"
+    depends_on: [intruder-net]
+
+volumes:
+  sros2-keys:

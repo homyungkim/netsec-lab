@@ -1,0 +1,38 @@
+# 실습 8 추가: 클라우드 메타데이터 서비스를 흉내 낸 파드.
+# 실제 클라우드의 169.254.169.254 처럼, 요청만 하면 임시 자격 증명을 그대로 내준다.
+# 8.2절의 SSRF가 파드 안에서 일어나면 공격자는 이 주소로 자격 증명을 빼낸다.
+apiVersion: v1
+kind: ConfigMap
+metadata: { name: imds, namespace: shop }
+data:
+  creds.json: |
+    {"Code":"Success","Type":"AWS-HMAC","AccessKeyId":"ASIAEXAMPLELABKEY",
+     "SecretAccessKey":"lab-only-secret-do-not-use","Token":"FQoGLABFAKETOKEN=="}
+  default.conf: |
+    server {
+      listen 80;
+      location = /latest/meta-data/iam/security-credentials/ { return 200 "shop-node-role\n"; }
+      location /latest/meta-data/iam/security-credentials/shop-node-role {
+        default_type application/json; alias /imds/creds.json;
+      }
+      location / { return 200 "ok\n"; }
+    }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: metadata, namespace: shop, labels: { app: shop, tier: metadata } }
+spec:
+  containers:
+    - name: imds
+      image: nginx:1.28-alpine
+      volumeMounts:
+        - { name: imds, mountPath: /etc/nginx/conf.d/default.conf, subPath: default.conf }
+        - { name: imds, mountPath: /imds/creds.json, subPath: creds.json }
+  volumes:
+    - name: imds
+      configMap: { name: imds }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: metadata, namespace: shop }
+spec: { selector: { tier: metadata }, ports: [ { port: 80 } ] }

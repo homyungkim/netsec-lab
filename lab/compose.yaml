@@ -1,0 +1,178 @@
+# 네트워크 보안 교재 공통 실습실 (기본 토폴로지)
+#
+#   외부망 ext 203.0.113.0/24 ── 경계 라우터 ──┬── DMZ dmz 198.51.100.0/24
+#     공격자 .10 / 외부 서비스 .20     (.254)  └── 내부망 int 10.20.30.0/24
+#                                       │
+#                                   관측 센서 (라우터의 mon0 미러 포트를 본다)
+#
+# 실행:   docker compose up -d --build
+# 점검:   docker compose exec attacker /lab/checks/base.sh
+# 종료:   docker compose down
+#
+# 안전 원칙
+#  - 세 망 모두 호스트 쪽 IP와 NAT가 없는 브리지로 만든다(맨 아래 networks 설명).
+#    실습 중 만든 공격 패킷이 학생 노트북 밖으로 나갈 길이 없다.
+#  - 경계 라우터도 실습실 주소가 아닌 목적지는 한 번 더 막는다(config/router/nftables.conf).
+#  - 포트를 호스트에 공개(ports:)하지 않는다. 결과물은 ./captures 폴더로만 나온다.
+
+name: netsec-lab
+
+x-labhost: &labhost
+  image: netsec-lab/labtools:2027.1
+  cap_add: [NET_ADMIN, NET_RAW]
+  volumes:
+    - ./:/lab:ro
+    - ./captures:/captures
+  environment:
+    LAB_PASSWORD: ${LAB_PASSWORD:-lab-only-2027}
+  restart: "no"
+
+services:
+
+  # ── 경계 라우터 ─────────────────────────────────────────
+  router:
+    <<: *labhost
+    hostname: router
+    environment:
+      LAB_GW: ""
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv4.conf.all.rp_filter: "0"
+    command: ["sh", "/lab/config/router/start.sh"]
+    networks:
+      ext: { ipv4_address: 203.0.113.254,  interface_name: ext0 }
+      dmz: { ipv4_address: 198.51.100.254, interface_name: dmz0 }
+      int: { ipv4_address: 10.20.30.254,   interface_name: int0 }
+    healthcheck:
+      test: ["CMD", "ip", "link", "show", "mon0"]
+      interval: 3s
+      retries: 20
+
+  # ── 관측 센서: 라우터와 네트워크 네임스페이스를 함께 써서 mon0을 본다 ──
+  suricata:
+    image: jasonish/suricata:8.0
+    network_mode: "service:router"
+    depends_on: { router: { condition: service_healthy } }
+    cap_add: [NET_ADMIN, NET_RAW, SYS_NICE]
+    volumes:
+      - ./config/sensor/suricata:/lab-rules:ro
+      - ./captures:/captures
+    # 이미지 기본 진입 스크립트는 설정 폴더 소유권을 바꾸려 해서 읽기 전용 마운트와 충돌한다.
+    # 실습실은 격리돼 있으므로 suricata를 바로 실행한다.
+    entrypoint: ["sh", "-c", "mkdir -p /captures/suricata && exec suricata \"$$@\"", "--"]
+    command: >
+      -i mon0 -k none
+      -S /lab-rules/local.rules
+      -l /captures/suricata
+      --set vars.address-groups.HOME_NET=[198.51.100.0/24,10.20.30.0/24]
+
+  zeek:
+    image: zeek/zeek:8.0
+    network_mode: "service:router"
+    depends_on: { router: { condition: service_healthy } }
+    cap_add: [NET_ADMIN, NET_RAW]
+    volumes:
+      - ./captures:/captures
+    working_dir: /captures/zeek
+    entrypoint: ["sh", "-c", "mkdir -p /captures/zeek && cd /captures/zeek && exec zeek -C -i mon0 local"]
+
+  # ── 외부망 ──────────────────────────────────────────────
+  attacker:
+    <<: *labhost
+    hostname: attacker
+    environment:
+      LAB_GW: 203.0.113.254
+    networks:
+      ext: { ipv4_address: 203.0.113.10 }
+    depends_on: [router]
+
+  extsvc:            # 모의 C2·피싱 서버
+    <<: *labhost
+    hostname: extsvc
+    environment:
+      LAB_GW: 203.0.113.254
+    command: ["python3", "/lab/config/extsvc/server.py", "80"]
+    networks:
+      ext: { ipv4_address: 203.0.113.20 }
+    depends_on: [router]
+
+  # ── DMZ ────────────────────────────────────────────────
+  web:
+    image: nginx:1.28-alpine
+    hostname: web
+    cap_add: [NET_ADMIN]
+    volumes:
+      - ./config/dmz/web/index.html:/usr/share/nginx/html/index.html:ro
+      - ./config/dmz/web/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./captures:/captures
+    entrypoint: ["sh", "-c", "mkdir -p /captures/web && ip route replace default via 198.51.100.254 && exec nginx -g 'daemon off;'"]
+    networks:
+      dmz: { ipv4_address: 198.51.100.10 }
+    depends_on: [router]
+
+  dns:
+    <<: *labhost
+    hostname: ns
+    environment:
+      LAB_GW: 198.51.100.254
+    command: ["sh", "-c", "mkdir -p /captures/dns && exec dnsmasq -k --conf-file=/lab/config/dmz/dns/dnsmasq.conf"]
+    networks:
+      dmz: { ipv4_address: 198.51.100.11 }
+    depends_on: [router]
+
+  mail:
+    <<: *labhost
+    hostname: mail
+    environment:
+      LAB_GW: 198.51.100.254
+    # 받은 메일을 화면(docker compose logs mail)에 찍기만 하는 SMTP 서버
+    command: ["python3", "-m", "aiosmtpd", "-n", "-l", "0.0.0.0:25"]
+    networks:
+      dmz: { ipv4_address: 198.51.100.12 }
+    depends_on: [router]
+
+  # ── 내부망 ──────────────────────────────────────────────
+  pc:
+    <<: *labhost
+    hostname: pc
+    environment:
+      LAB_GW: 10.20.30.254
+    dns: [198.51.100.11]
+    networks:
+      int: { ipv4_address: 10.20.30.10 }
+    depends_on: [router]
+
+  files:             # 파일·인증 서버 (SSH, 내부 웹 공유)
+    <<: *labhost
+    hostname: files
+    environment:
+      LAB_GW: 10.20.30.254
+      LAB_PASSWORD: ${LAB_PASSWORD:-lab-only-2027}
+    command: ["sh", "-c", "ssh-keygen -A >/dev/null && mkdir -p /run/sshd && /usr/sbin/sshd && exec python3 -m http.server 8080 -d /lab/config/internal/files"]
+    networks:
+      int: { ipv4_address: 10.20.30.20 }
+    depends_on: [router]
+
+# 세 망의 격리 방식
+#  - inhibit_ipv4: 호스트 쪽 브리지에 IP를 주지 않는다. 컨테이너가 기댈 Docker 게이트웨이가 없으므로
+#    학생 노트북을 거쳐 바깥으로 나가는 경로가 생기지 않는다.
+#  - enable_ip_masquerade=false: 혹시 패킷이 호스트에 닿아도 NAT로 바깥에 내보내지 않는다.
+#  - internal: true 를 쓰지 않는 이유: Docker는 internal 망에서 "자기 대역이 아닌 목적지"를
+#    브리지 단계에서 버린다. 그러면 라우터를 거쳐 다른 망으로 가는 패킷까지 막혀 실습이 안 된다.
+x-isolated: &isolated
+  driver: bridge
+  driver_opts:
+    com.docker.network.bridge.inhibit_ipv4: "true"
+    com.docker.network.bridge.enable_ip_masquerade: "false"
+    com.docker.network.bridge.gateway_mode_ipv4: "nat-unprotected"
+
+networks:
+  ext:
+    <<: *isolated
+    ipam: { config: [ { subnet: 203.0.113.0/24 } ] }
+  dmz:
+    <<: *isolated
+    ipam: { config: [ { subnet: 198.51.100.0/24 } ] }
+  int:
+    <<: *isolated
+    ipam: { config: [ { subnet: 10.20.30.0/24 } ] }

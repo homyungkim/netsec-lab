@@ -1,0 +1,8 @@
+# 실습 5 추가 구성: 외부 서비스(203.0.113.20)에 TLS 443을 열어 "암호화된 비콘" 상대 역할을 맡긴다.
+services:
+  extsvc-tls:
+    image: netsec-lab/labtools:2027.1
+    network_mode: "service:extsvc"
+    depends_on: [extsvc]
+    volumes: [ "./:/lab:ro" ]
+    entrypoint: ["sh", "/lab/labs/ch04/server.sh"]

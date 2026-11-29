@@ -1,0 +1,41 @@
+# 실습 12 추가 구성: 변전소 망(station)과 병원 영상 망(ward)을 따로 둔다.
+# 두 망 모두 라우터에 연결하지 않는다. rogue만 두 망에 함께 꽂혀 있다(망 분리가 깨진 상황을 흉내).
+# GOOSE_KEY는 ied1과 brk에만 준다. 모든 컨테이너가 읽는 /lab 폴더에 키를 두지 않는 이유다.
+# 3부(빌딩): 빌딩 자동화망(bldg)에 관리 서버(bms)와 공조기 제어기(ahu)를 둔다. rogue는 이 망에도 꽂혀 있다.
+# 실행: docker compose -f compose.yaml -f labs/ch12/compose.yaml up -d
+x-grid: &grid
+  image: netsec-lab/ch12-grid:2027.1
+  volumes: [ "./:/lab:ro", "./captures:/captures" ]
+  command: ["sleep", "infinity"]
+
+services:
+  ied1:  { <<: *grid, hostname: ied1,  environment: { GOOSE_KEY: lab12-shared-key }, networks: { station: { ipv4_address: 10.80.0.11 } } }
+  brk:   { <<: *grid, hostname: brk,   environment: { GOOSE_KEY: lab12-shared-key }, networks: { station: { ipv4_address: 10.80.0.12 } } }
+  pacs:  { <<: *grid, hostname: pacs,  networks: { ward: { ipv4_address: 10.81.0.20 } } }
+  ct:    { <<: *grid, hostname: ct,    networks: { ward: { ipv4_address: 10.81.0.30 } } }
+  bms:   { <<: *grid, hostname: bms,   networks: { bldg: { ipv4_address: 10.82.0.10 } } }
+  ahu:   { <<: *grid, hostname: ahu,   networks: { bldg: { ipv4_address: 10.82.0.20 } } }
+  rogue: { <<: *grid, hostname: rogue, networks: { station: { ipv4_address: 10.80.0.66 }, ward: { ipv4_address: 10.81.0.66 }, bldg: { ipv4_address: 10.82.0.66 } } }
+
+networks:
+  station:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.gateway_mode_ipv4: "nat-unprotected"
+    ipam: { config: [ { subnet: 10.80.0.0/24 } ] }
+  ward:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.gateway_mode_ipv4: "nat-unprotected"
+    ipam: { config: [ { subnet: 10.81.0.0/24 } ] }
+  bldg:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.gateway_mode_ipv4: "nat-unprotected"
+    ipam: { config: [ { subnet: 10.82.0.0/24 } ] }

@@ -1,0 +1,32 @@
+# 실습 4 추가 구성: DMZ 웹 서버 자리(198.51.100.10:443)에 OpenSSL 3.5 TLS 1.3 서버를 띄운다.
+# OpenSSL 3.5부터 하이브리드 포스트양자 키 교환(X25519MLKEM768)이 기본 제공된다.
+# 실행: docker compose -f compose.yaml -f labs/ch04/compose.yaml up -d
+services:
+  tls13:
+    image: netsec-lab/labtools:2027.1
+    network_mode: "service:web"
+    depends_on: [web]
+    volumes: [ "./:/lab:ro", "./captures:/captures" ]
+    entrypoint: ["sh", "/lab/labs/ch04/server.sh"]
+
+  httpsite:          # 실습 4 추가: HTTP->HTTPS 301 + HSTS 를 보내는 로그인 사이트
+    image: netsec-lab/labtools:2027.1
+    hostname: secure
+    cap_add: [NET_ADMIN]
+    environment: { LAB_GW: 198.51.100.254 }
+    volumes: [ "./:/lab:ro", "./captures:/captures" ]
+    networks:
+      dmz: { ipv4_address: 198.51.100.13 }
+    depends_on: [router]
+    command: ["sh", "/lab/labs/ch04/site.sh"]
+
+  mitm:              # 실습 4 추가: SSL 스트리핑 프록시(공격자). 내부망에 둔다.
+    image: netsec-lab/labtools:2027.1
+    hostname: mitm
+    cap_add: [NET_ADMIN, NET_RAW]
+    environment: { LAB_GW: 10.20.30.254 }
+    dns: [198.51.100.11]
+    volumes: [ "./:/lab:ro", "./captures:/captures" ]
+    networks:
+      int: { ipv4_address: 10.20.30.66 }
+    depends_on: [router]

@@ -1,0 +1,19 @@
+# 실습 8: 측면 이동 막기. frontend -> backend:80, backend -> db:80 만 허용한다.
+# 이 정책 뒤에는 뚫린 frontend(intruder)가 db에 바로 닿지 못한다.
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: { name: tiered, namespace: shop }
+spec:
+  endpointSelector: { matchLabels: { tier: db } }
+  ingress:
+    - fromEndpoints: [ { matchLabels: { tier: backend } } ]
+      toPorts: [ { ports: [ { port: "80", protocol: TCP } ] } ]
+---
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: { name: backend-in, namespace: shop }
+spec:
+  endpointSelector: { matchLabels: { tier: backend } }
+  ingress:
+    - fromEndpoints: [ { matchLabels: { tier: frontend } } ]
+      toPorts: [ { ports: [ { port: "80", protocol: TCP } ] } ]

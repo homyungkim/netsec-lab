@@ -1,0 +1,12 @@
+# 실습 8: 기본 CNI와 kube-proxy를 끄고 Cilium을 올릴 kind 클러스터 (노드 두 대)
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: netsec-ch08
+networking:
+  disableDefaultCNI: true
+  kubeProxyMode: none
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.34.0
+  - role: worker
+    image: kindest/node:v1.34.0

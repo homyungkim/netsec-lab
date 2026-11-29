@@ -1,0 +1,179 @@
+#!/usr/bin/env bash
+# netsec: 교재 실습실 명령 (netsec-lab WSL 배포판, Linux 공용)
+# 원고의 docker compose 명령을 감싼다. 원고 명령은 실습실 폴더에서 그대로 써도 된다.
+set -uo pipefail
+
+LAB="${NETSEC_LAB:-$HOME/netsec-lab}"
+SRC=/opt/netsec/lab
+IMGDIR="${NETSEC_IMAGES:-/opt/netsec/images}"
+RELEASE="$(cat /opt/netsec/RELEASE 2>/dev/null || echo dev)"
+REGISTRY="${NETSEC_REGISTRY:-ghcr.io/homyungkim/netsec-lab}"
+CHAPTERS="01 02 03 04 05 06 07 08 09 10 11 12 13 14 15"
+
+say()  { printf '%s\n' "$*"; }
+die()  { printf '[오류] %s\n' "$*" >&2; exit 1; }
+need_lab() { [ -f "$LAB/compose.yaml" ] || die "실습실 폴더가 없습니다: $LAB  (netsec init 실행)"; cd "$LAB"; }
+need_docker() { docker info >/dev/null 2>&1 || die "Docker Engine이 응답하지 않습니다. 'sudo systemctl start docker' 뒤 다시 실행하세요."; }
+chap() { local c="${1#ch}"; c="$(printf '%02d' "$((10#$c))" 2>/dev/null)" || die "장 번호를 알 수 없습니다: $1"; echo "ch$c"; }
+files_for() { local f="-f compose.yaml"; [ -n "${1:-}" ] && [ -f "labs/$1/compose.yaml" ] && f="$f -f labs/$1/compose.yaml"; echo "$f"; }
+state_file() { echo "$LAB/.netsec-current"; }
+
+cmd_help() {
+  cat <<EOF
+netsec $RELEASE  ·  실습실 폴더: $LAB
+
+  netsec start              기본 실습실 올리기
+  netsec stop               실습실 내리기(결과 파일은 남음)
+  netsec lab chNN           NN장 구성 올리기(다른 장 구성은 내림)
+  netsec check [chNN]       기본 점검 또는 NN장 확인 스크립트
+  netsec reset              추가 구성과 결과 파일을 지우고 기본 상태로
+  netsec shell [이름]       컨테이너 셸 열기(기본 attacker)
+  netsec captures           결과 폴더를 Windows 탐색기로 열기
+  netsec status             실행 중인 컨테이너 보기
+  netsec doctor             환경 진단(보고서를 captures/ 에 저장)
+  netsec load [폴더]        오프라인 이미지 묶음(*.tar.zst) 적재
+  netsec pull               교재 레지스트리에서 이미지 받기
+  netsec selftest [--all]   교수자용: 모든 장 확인 스크립트 실행
+  netsec version            버전 보기
+EOF
+}
+
+cmd_init() {
+  if [ -f "$LAB/compose.yaml" ]; then say "실습실 폴더가 이미 있습니다: $LAB"; return 0; fi
+  [ -d "$SRC" ] || die "배포판에 실습 파일이 없습니다: $SRC"
+  mkdir -p "$LAB" && cp -a "$SRC/." "$LAB/" && mkdir -p "$LAB/captures"
+  say "실습실 폴더를 만들었습니다: $LAB"
+}
+
+cmd_start() { need_docker; need_lab; docker compose -f compose.yaml up -d --remove-orphans && rm -f "$(state_file)" && say "기본 실습실을 올렸습니다. 'netsec check'로 점검하세요."; }
+cmd_stop()  { need_docker; need_lab; local c; c="$(cat "$(state_file)" 2>/dev/null || true)"; docker compose $(files_for "$c") down --remove-orphans; }
+cmd_lab() {
+  [ -n "${1:-}" ] || die "장 번호를 주세요. 예: netsec lab ch03"
+  need_docker; need_lab; local c; c="$(chap "$1")"
+  [ -d "labs/$c" ] || die "$c 실습 폴더가 없습니다."
+  if [ "$c" = ch08 ]; then
+    say "8장은 kind 클러스터를 따로 올립니다. 메모리 여유 4GB가 필요해 기본 실습실을 내립니다."
+    docker compose -f compose.yaml down --remove-orphans >/dev/null 2>&1
+    bash labs/ch08/up.sh; echo ch08 > "$(state_file)"; return
+  fi
+  docker compose $(files_for "$c") up -d --remove-orphans && echo "$c" > "$(state_file)" && say "$c 구성을 올렸습니다. 'netsec check $c'로 확인하세요."
+}
+cmd_check() {
+  need_docker; need_lab
+  if [ -z "${1:-}" ]; then bash checks/base.sh; return; fi
+  local c; c="$(chap "$1")"; [ -f "labs/$c/check.sh" ] || die "$c 확인 스크립트가 없습니다."
+  bash "labs/$c/check.sh"
+}
+cmd_reset() {
+  need_docker; need_lab
+  [ -f labs/ch08/down.sh ] && kind get clusters 2>/dev/null | grep -qx netsec-ch08 && bash labs/ch08/down.sh
+  local all="-f compose.yaml"; for f in labs/ch*/compose.yaml; do all="$all -f $f"; done
+  docker compose $all down --remove-orphans -v >/dev/null 2>&1
+  find captures -mindepth 1 -maxdepth 1 ! -name 'doctor-*' -exec rm -rf {} + 2>/dev/null
+  rm -f "$(state_file)"; docker compose -f compose.yaml up -d && say "기본 상태로 되돌렸습니다."
+}
+cmd_shell()  { need_docker; need_lab; docker compose exec "${1:-attacker}" bash; }
+cmd_status() { need_docker; need_lab; docker compose ps --format 'table {{.Service}}\t{{.Status}}'; }
+cmd_captures() {
+  need_lab
+  if command -v wslpath >/dev/null && [ -x /mnt/c/Windows/explorer.exe ]; then
+    /mnt/c/Windows/explorer.exe "$(wslpath -w "$LAB/captures")" >/dev/null 2>&1 || true
+    say "Windows 경로: $(wslpath -w "$LAB/captures")"
+  else say "$LAB/captures"; fi
+}
+
+# 이미지 목록: 학생 배포본에 images.lock (지역 이름, 묶음 이름) 이 들어 있다.
+lockfile() { [ -f "$LAB/images.lock" ] && echo "$LAB/images.lock" || echo "$SRC/images.lock"; }
+cmd_load() {
+  need_docker; local d="${1:-$IMGDIR}" n=0
+  for f in "$d"/*.tar.zst; do
+    [ -e "$f" ] || continue
+    if [ -f "$f.sha256" ]; then (cd "$(dirname "$f")" && sha256sum -c --status "$(basename "$f").sha256") || die "해시 불일치: $f"; fi
+    say "적재: $(basename "$f")"; zstd -dc "$f" | docker load >/dev/null || die "적재 실패: $f"; n=$((n+1))
+  done
+  [ "$n" -gt 0 ] && say "묶음 ${n}개를 적재했습니다." || say "적재할 묶음이 없습니다: $d"
+}
+cmd_pull() {
+  need_docker; [ -n "$REGISTRY" ] || die "교재 레지스트리 주소가 아직 정해지지 않았습니다(NETSEC_REGISTRY). 오프라인 묶음은 'netsec load'로 넣으세요."
+  local lf; lf="$(lockfile)"; [ -f "$lf" ] || die "images.lock이 없습니다."
+  grep -v '^#' "$lf" | while read -r name _bundle; do
+    [ -n "$name" ] || continue
+    local ref="$REGISTRY/$(echo "$name" | tr '/:' '__'):$RELEASE"
+    say "받기: $name"; docker pull -q "$ref" >/dev/null && docker tag "$ref" "$name" && docker rmi "$ref" >/dev/null 2>&1
+  done
+}
+
+cmd_doctor() {
+  local out ok=0 warn=0 bad=0 ts; ts="$(date +%Y%m%d-%H%M)"
+  mkdir -p "$LAB/captures" 2>/dev/null; out="$LAB/captures/doctor-$ts.txt"
+  r() { printf '%-6s %-28s %s\n' "$1" "$2" "$3" | tee -a "$out"; case "$1" in 정상) ok=$((ok+1));; 주의) warn=$((warn+1));; 문제) bad=$((bad+1));; esac; }
+  : > "$out"; say "netsec doctor $RELEASE  $(date '+%Y-%m-%d %H:%M')" | tee -a "$out"
+  local kv; kv="$(uname -r)"; r 정상 "커널" "$kv"
+  case "$kv" in *microsoft*) r 정상 "실행 환경" "WSL2";; *) r 정상 "실행 환경" "Linux";; esac
+  [ "$(stat -fc %T /sys/fs/cgroup 2>/dev/null)" = cgroup2fs ] && r 정상 "cgroup" "v2" || r 문제 "cgroup" "v2 아님(8장 kind 실습 불가)"
+  [ -c /dev/net/tun ] && r 정상 "/dev/net/tun" "있음" || r 문제 "/dev/net/tun" "없음(6·7장 불가)"
+  local memk memg; memk="$(awk '/MemTotal/{print $2}' /proc/meminfo)"; memg=$((memk/1024/1024))
+  if [ "$memk" -ge 7000000 ]; then r 정상 "메모리" "${memg}GB"; elif [ "$memk" -ge 3500000 ]; then r 주의 "메모리" "${memg}GB(8장은 다른 장을 내리고 실행)"; else r 문제 "메모리" "${memg}GB(최소 4GB)"; fi
+  local free; free="$(df -Pk "$HOME" | awk 'NR==2{print int($4/1024/1024)}')"
+  [ "$free" -ge 15 ] && r 정상 "빈 디스크" "${free}GB" || r 주의 "빈 디스크" "${free}GB(15GB 이상 권장)"
+  if docker info >/dev/null 2>&1; then
+    local dv; dv="$(docker version --format '{{.Server.Version}}')"
+    if printf '%s\n28.1.0\n' "$dv" | sort -V -C 2>/dev/null; then r 문제 "Docker Engine" "$dv(28.1 이상 필요)"; else r 정상 "Docker Engine" "$dv"; fi
+    r 정상 "Compose" "$(docker compose version --short 2>/dev/null)"
+    local lf miss=0 tot=0; lf="$(lockfile)"
+    if [ -f "$lf" ]; then
+      while read -r name _b; do [ -z "$name" ] || [ "${name#\#}" != "$name" ] && continue; tot=$((tot+1)); docker image inspect "$name" >/dev/null 2>&1 || { miss=$((miss+1)); echo "       없음: $name" >> "$out"; }; done < "$lf"
+      [ "$miss" -eq 0 ] && r 정상 "실습 이미지" "${tot}개 모두 있음" || r 주의 "실습 이미지" "${tot}개 중 ${miss}개 없음(netsec load 또는 netsec pull)"
+    fi
+    if docker image inspect netsec-lab/labtools:2027.1 >/dev/null 2>&1; then
+      local k
+      k="$(docker run --rm --network none --cap-add NET_ADMIN --entrypoint sh netsec-lab/labtools:2027.1 -c '
+        ip link add name nsa type veth peer name nsb 2>/dev/null && echo veth=ok || echo veth=no
+        tc qdisc add dev nsa ingress 2>/dev/null && tc filter add dev nsa parent ffff: u32 match u32 0 0 action mirred egress mirror dev nsb 2>/dev/null && echo mirror=ok || echo mirror=no
+        nft add table inet t 2>/dev/null && echo nft=ok || echo nft=no
+        python3 -c "import socket;socket.socket(socket.AF_INET,socket.SOCK_STREAM,132)" 2>/dev/null && echo sctp=ok || echo sctp=no' 2>/dev/null)"
+      for f in veth:"veth 쌍" mirror:"tc u32 미러링" nft:"nftables" sctp:"SCTP(6장)"; do
+        local key="${f%%:*}" label="${f#*:}"
+        echo "$k" | grep -q "$key=ok" && r 정상 "$label" "동작" || r 문제 "$label" "동작 안 함"
+      done
+    else r 주의 "커널 기능 시험" "labtools 이미지가 없어 건너뜀"; fi
+  else r 문제 "Docker Engine" "응답 없음(sudo systemctl start docker)"; fi
+  if ls -d /mnt/wsl/docker-desktop* >/dev/null 2>&1; then r 주의 "Docker Desktop" "실행 중. 실습 중에는 Docker Desktop을 끄기를 권장"; fi
+  say "------" | tee -a "$out"; say "정상 $ok · 주의 $warn · 문제 $bad" | tee -a "$out"
+  say "보고서: $out"; command -v wslpath >/dev/null && say "Windows 경로: $(wslpath -w "$out")"
+  [ "$bad" -eq 0 ]
+}
+
+cmd_selftest() {
+  need_docker; need_lab; local all="${1:-}" json="$LAB/captures/selftest-$(date +%Y%m%d-%H%M).json" first=1
+  local memk; memk="$(awk '/MemTotal/{print $2}' /proc/meminfo)"
+  echo "{\"release\":\"$RELEASE\",\"kernel\":\"$(uname -r)\",\"results\":[" > "$json"
+  run1() { local name="$1"; shift; local t0=$(date +%s) log rc p f
+    log="$(bash "$@" 2>&1)"; rc=$?
+    p="$(echo "$log" | grep -c '^\[통과\]')"; f="$(echo "$log" | grep -c '^\[실패\]')"
+    say "$(printf '%-6s 통과 %2d · 실패 %2d · %4ss' "$name" "$p" "$f" "$(( $(date +%s)-t0 ))")"
+    [ $first -eq 1 ] && first=0 || echo "," >> "$json"
+    printf '{"name":"%s","pass":%d,"fail":%d,"rc":%d,"seconds":%d}' "$name" "$p" "$f" "$rc" "$(( $(date +%s)-t0 ))" >> "$json"
+  }
+  docker compose -f compose.yaml up -d --remove-orphans >/dev/null 2>&1; sleep 5
+  run1 base checks/base.sh
+  for n in $CHAPTERS; do
+    local c="ch$n"; [ -f "labs/$c/check.sh" ] || continue
+    if [ "$c" = ch08 ] && [ "$all" != "--all" ] && [ "$memk" -lt 7000000 ]; then say "ch08   건너뜀(메모리 8GB 미만, --all로 강제)"; continue; fi
+    if [ "$c" = ch08 ]; then docker compose -f compose.yaml down --remove-orphans >/dev/null 2>&1; bash labs/ch08/up.sh >/dev/null 2>&1; fi
+    run1 "$c" "labs/$c/check.sh"
+    if [ "$c" = ch08 ]; then bash labs/ch08/down.sh >/dev/null 2>&1; docker compose -f compose.yaml up -d >/dev/null 2>&1; sleep 5; fi
+  done
+  echo "]}" >> "$json"; say "결과: $json"
+}
+
+cmd_completion() { echo 'complete -W "start stop lab check reset shell captures status doctor load pull selftest version help" netsec'; }
+
+case "${1:-help}" in
+  init) cmd_init ;; start) cmd_start ;; stop) cmd_stop ;; lab) shift; cmd_lab "$@" ;;
+  check) shift; cmd_check "$@" ;; reset) cmd_reset ;; shell) shift; cmd_shell "$@" ;;
+  status) cmd_status ;; captures) cmd_captures ;; doctor) cmd_doctor ;;
+  load) shift; cmd_load "$@" ;; pull) cmd_pull ;; selftest) shift; cmd_selftest "$@" ;;
+  completion) cmd_completion ;; version|-v|--version) say "netsec $RELEASE" ;;
+  help|-h|--help) cmd_help ;; *) cmd_help; exit 1 ;;
+esac

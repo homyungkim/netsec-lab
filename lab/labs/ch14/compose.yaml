@@ -1,0 +1,21 @@
+# 실습 14 추가 구성: 선박 브리지 LAN(ship)에 AIS 수신기, 전자해도(ECDIS), 끼어든 노트북(rogue)을 둔다.
+# ship 망은 라우터에 연결하지 않는다. 실습실의 어느 망과도, 노트북 바깥과도 이어지지 않는 독립 구간이다.
+# 실행: docker compose -f compose.yaml -f labs/ch14/compose.yaml up -d
+x-mar: &mar
+  image: netsec-lab/ch14-mar:2027.1
+  volumes: [ "./:/lab:ro", "./captures:/captures" ]
+  command: ["sleep", "infinity"]
+
+services:
+  ais:   { <<: *mar, hostname: ais,   networks: { ship: { ipv4_address: 10.70.0.10 } } }
+  ecdis: { <<: *mar, hostname: ecdis, networks: { ship: { ipv4_address: 10.70.0.20 } } }
+  rogue: { <<: *mar, hostname: rogue, networks: { ship: { ipv4_address: 10.70.0.66 } } }
+
+networks:
+  ship:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.inhibit_ipv4: "true"
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+      com.docker.network.bridge.gateway_mode_ipv4: "nat-unprotected"
+    ipam: { config: [ { subnet: 10.70.0.0/24 } ] }

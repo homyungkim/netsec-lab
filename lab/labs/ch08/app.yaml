@@ -1,0 +1,36 @@
+# 실습 8: 3계층 예제 앱과 공격자 파드. 모두 클러스터 안에서만 통신한다.
+# db는 실제 DB 대신 80번 포트로 "DB 역할"만 하는 nginx다.
+apiVersion: v1
+kind: Namespace
+metadata: { name: shop }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: frontend, namespace: shop, labels: { app: shop, tier: frontend } }
+spec: { containers: [ { name: web, image: nginx:1.28-alpine } ] }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: backend, namespace: shop, labels: { app: shop, tier: backend } }
+spec: { containers: [ { name: api, image: nginx:1.28-alpine } ] }
+---
+apiVersion: v1
+kind: Pod
+metadata: { name: db, namespace: shop, labels: { app: shop, tier: db } }
+spec: { containers: [ { name: db, image: nginx:1.28-alpine } ] }
+---
+# 프런트엔드 하나가 뚫렸다고 가정한다. 라벨이 frontend라서 정책은 이 파드를 프런트엔드로 본다.
+apiVersion: v1
+kind: Pod
+metadata: { name: intruder, namespace: shop, labels: { app: shop, tier: frontend } }
+spec: { containers: [ { name: sh, image: nicolaka/netshoot:v0.14, command: ["sleep", "infinity"] } ] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: backend, namespace: shop }
+spec: { selector: { tier: backend }, ports: [ { port: 80 } ] }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: db, namespace: shop }
+spec: { selector: { tier: db }, ports: [ { port: 80 } ] }

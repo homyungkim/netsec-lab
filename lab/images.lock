@@ -1,0 +1,21 @@
+# 지역 이미지 이름            묶음
+netsec-lab/labtools:2027.1    core
+jasonish/suricata:8.0         core
+zeek/zeek:8.0                 core
+nginx:1.28-alpine             core
+smallstep/step-ca:0.28.4      pki
+certbot/certbot:v5.1.0        pki
+gradiant/open5gs:2.7.6        5g
+gradiant/ueransim:3.2.7       5g
+mongo:8.0                     5g
+netsec-lab/ch07:2027.1        ztna
+kindest/node:v1.34.0          k8s
+nicolaka/netshoot:v0.14       k8s
+quay.io/cilium/cilium:v1.20.5 k8s
+quay.io/cilium/operator-generic:v1.20.5 k8s
+netsec-lab/ch10-ml:2027.1     domain
+netsec-lab/ch11-ot:2027.1     domain
+ros:jazzy-ros-core            domain
+netsec-lab/ch12-grid:2027.1   domain
+netsec-lab/ch13-uav:2027.1    domain
+netsec-lab/ch14-mar:2027.1    domain

@@ -1,0 +1,5 @@
+# 실습 11 컨듀잇 규칙 (IEC 62443 존·컨듀잇 개념)
+# insert 는 체인 맨 위에 넣으므로, 나중에 넣은 규칙이 위로 온다.
+# 결과 순서: ① HMI -> PLC:502 허용  ② 그 밖의 OT 망 접근 차단  ③ 기본 정책
+insert rule inet lab forward oifname "ot0" counter log group 1 prefix "LAB-OT-BLOCK" drop
+insert rule inet lab forward iifname "int0" oifname "ot0" ip saddr 10.20.30.40 ip daddr 10.40.0.10 tcp dport 502 accept

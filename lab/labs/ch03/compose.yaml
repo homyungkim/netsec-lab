@@ -1,0 +1,74 @@
+# 실습 3 추가 구성: 내부망에 사설 CA(step-ca)를 두고, DMZ 웹 서버가 ACME로 인증서를 받아 자동 갱신한다.
+# 실행: docker compose -f compose.yaml -f labs/ch03/compose.yaml up -d
+#
+# step-ca·certbot 이미지는 경로 설정 도구가 없거나 root가 아니어서 기본 경로를 바꿀 수 없다.
+# 그래서 labtools 컨테이너(ca-net)가 네트워크 네임스페이스를 잡고 경로를 설정하면,
+# step-ca는 network_mode: service:ca-net 으로 그 네임스페이스에 들어간다.
+services:
+  ca-net:
+    image: netsec-lab/labtools:2027.1
+    hostname: ca
+    cap_add: [NET_ADMIN]
+    environment: { LAB_GW: 10.20.30.254 }
+    dns: [198.51.100.11]
+    networks:
+      int: { ipv4_address: 10.20.30.30 }
+    depends_on: [router]
+
+  ca:
+    image: smallstep/step-ca:0.28.4
+    network_mode: "service:ca-net"
+    depends_on: [ca-net]
+    environment:
+      DOCKER_STEPCA_INIT_NAME: "Hanbit Lab CA"
+      DOCKER_STEPCA_INIT_DNS_NAMES: "ca.corp.hanbit.test,10.20.30.30"
+      DOCKER_STEPCA_INIT_ACME: "true"
+      DOCKER_STEPCA_INIT_PASSWORD: "lab-only-ca-2027"
+    volumes:
+      - ca-data:/home/step
+
+  web:
+    dns: [198.51.100.11]
+    volumes:
+      - acme-webroot:/var/www/acme
+      - certs:/etc/letsencrypt:ro
+      - ./labs/ch03/tls.conf:/lab-ch03/tls.conf:ro
+
+  acme-client:     # certbot. 웹 서버와 같은 네트워크 네임스페이스에서 돈다.
+    image: certbot/certbot:v5.1.0
+    network_mode: "service:web"
+    depends_on: [web, ca]
+    entrypoint: ["sleep", "infinity"]
+    environment:
+      REQUESTS_CA_BUNDLE: /ca/certs/root_ca.crt
+    volumes:
+      - acme-webroot:/var/www/acme
+      - certs:/etc/letsencrypt
+      - ca-data:/ca:ro
+
+  rogue:             # 공격자가 장악한 내부망 호스트
+    image: netsec-lab/labtools:2027.1
+    hostname: rogue
+    cap_add: [NET_ADMIN, NET_RAW]
+    volumes: [ "./:/lab:ro", "./captures:/captures" ]
+    environment: { LAB_GW: 10.20.30.254 }
+    dns: [198.51.100.11]
+    networks:
+      int: { ipv4_address: 10.20.30.66 }
+    depends_on: [router]
+
+  rogue-acme:        # rogue와 네임스페이스를 공유하는 certbot (standalone)
+    image: certbot/certbot:v5.1.0
+    network_mode: "service:rogue"
+    depends_on: [rogue, ca]
+    entrypoint: ["sleep", "infinity"]
+    environment:
+      REQUESTS_CA_BUNDLE: /ca/certs/root_ca.crt
+    volumes:
+      - ./:/lab:ro
+      - ca-data:/ca:ro
+
+volumes:
+  ca-data:
+  acme-webroot:
+  certs:

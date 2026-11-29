@@ -1,0 +1,12 @@
+# 실습 8 더 해보기: backend -> db 를 HTTP GET / 로만 좁힌다(L7 정책, Envoy가 집행).
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: { name: tiered, namespace: shop }
+spec:
+  endpointSelector: { matchLabels: { tier: db } }
+  ingress:
+    - fromEndpoints: [ { matchLabels: { tier: backend } } ]
+      toPorts:
+        - ports: [ { port: "80", protocol: TCP } ]
+          rules:
+            http: [ { method: GET, path: "/" } ]

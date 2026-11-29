@@ -1,0 +1,15 @@
+# UERANSIM gNB (초안). 시험용 PLMN 999-70
+mcc: '999'
+mnc: '70'
+nci: '0x000000010'
+idLength: 32
+tac: 1
+linkIp: 10.60.0.20
+ngapIp: 10.60.0.20
+gtpIp: 10.60.0.20
+amfConfigs:
+  - address: 10.60.0.10
+    port: 38412
+slices:
+  - sst: 1
+ignoreStreamIds: true
