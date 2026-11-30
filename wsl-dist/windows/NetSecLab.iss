@@ -26,6 +26,8 @@ DiskSpanning=no
 Uninstallable=yes
 UninstallDisplayName=NetSec Lab {#AppVer}
 WizardStyle=modern
+; Inno Setup 6은 시작 페이지를 기본으로 끈다. 사양 안내(WelcomeLabel2)를 보이려고 켠다.
+DisableWelcomePage=no
 
 [Languages]
 Name: "korean"; MessagesFile: "compiler:Languages\Korean.isl"
@@ -39,7 +41,7 @@ Source: "netsec-lab-rootfs.tar"; DestDir: "{app}\setup"; Flags: ignoreversion de
 [Run]
 Filename: "powershell.exe"; \
   Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\setup\install.ps1"" -Rootfs ""{app}\setup\netsec-lab-rootfs.tar"" -Bundles ""{src}\bundles"" -InstallDir ""{app}"""; \
-  StatusMsg: "실습실을 설치하는 중입니다(10~20분)..."; Flags: waituntilterminated
+  StatusMsg: "실습실을 설치하는 중입니다(4~20분)..."; Flags: waituntilterminated
 
 [UninstallRun]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\uninstall.ps1"" -Yes"; Flags: waituntilterminated; RunOnceId: "netseclab-unreg"

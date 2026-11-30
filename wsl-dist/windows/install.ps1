@@ -69,14 +69,14 @@ if ($LASTEXITCODE -ne 0) { Fail "wsl --import 실패(코드 $LASTEXITCODE)" }
 wsl.exe --terminate $Distro *> $null   # wsl.conf(systemd)를 적용하려면 한 번 내렸다 올린다
 Say "배포판 '$Distro' 등록: $InstallDir\wsl"
 
-Write-Host "`n[4/6] 실습 이미지 적재 (5~15분)"
+Write-Host "`n[4/6] 실습 이미지 적재"
 $wslBundles = ''
 if (Test-Path "$Bundles\*.tar.zst") {
   $wslBundles = (wsl.exe -d $Distro -u root -- wslpath -a ($Bundles -replace '\\','/')).Trim()
   Say "오프라인 묶음: $Bundles"
 } else { Say "오프라인 묶음이 없어 교재 레지스트리에서 받습니다." }
 
-Write-Host "`n[5/6] 초기 설정과 진단"
+Write-Host "`n[5/6] 초기 설정과 진단 (5~20분)"
 wsl.exe -d $Distro -u root -- /opt/netsec/firstboot.sh $wslBundles
 $rc = $LASTEXITCODE
 

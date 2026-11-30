@@ -18,18 +18,26 @@ py labs/ch06/aka.py --selftest >/dev/null 2>&1 && ok "2 MILENAGE가 TS 35.208 �
 
 C="docker compose -f compose.yaml -f labs/ch06/compose.yaml"
 running() { [ "$($C ps --format '{{.State}}' "$1" 2>/dev/null)" = running ]; }
-if ! running open5gs || ! running gnb; then
-  echo "(코어와 기지국을 올린다. 30초쯤 걸린다)"
+ngready() { $C logs gnb 2>/dev/null | grep -q "NG Setup procedure is successful"; }
+tunup() { $C logs ue 2>/dev/null | grep -q "TUN interface\[uesimtun0"; }
+# 컨테이너가 running이어도 기지국이 코어와 NG Setup을 마치지 않았으면 기다린다(설치 직후 첫 실행은 코어가 늦게 뜬다).
+if ! running open5gs || ! running gnb || ! ngready; then
+  echo "(코어와 기지국을 올린다. 30초~2분 걸린다)"
   $C up -d mongo open5gs gnb-net gnb >/dev/null 2>&1
-  for i in $(seq 1 30); do $C logs gnb 2>/dev/null | grep -q "NG Setup procedure is successful" && break; sleep 2; done
+  for i in $(seq 1 60); do ngready && break; sleep 2; done
 fi
-if [ ! -s captures/ch06/reg.pcap ] || ! running ue; then
+if [ ! -s captures/ch06/reg.pcap ] || ! running ue || ! tunup; then
   echo "(등록 과정을 캡처하며 단말을 다시 올린다)"
   mkdir -p captures/ch06
   $C exec -T gnb-net pkill tcpdump >/dev/null 2>&1
   $C exec -d gnb-net tcpdump -i eth0 -w /captures/ch06/reg.pcap sctp or udp port 2152
   sleep 2; $C up -d --force-recreate ue >/dev/null 2>&1
-  for i in $(seq 1 20); do $C logs ue 2>/dev/null | grep -q "TUN interface\[uesimtun0" && break; sleep 1; done
+  for i in $(seq 1 20); do tunup && break; sleep 1; done
+  if ! tunup; then
+    echo "(단말 등록이 아직 안 돼 한 번 더 올린다)"
+    $C up -d --force-recreate ue >/dev/null 2>&1
+    for i in $(seq 1 30); do tunup && break; sleep 1; done
+  fi
   $C exec -T ue ping -c 2 -W 2 -I uesimtun0 10.45.0.1 >/dev/null 2>&1   # GTP-U 패킷도 캡처에 남긴다
   sleep 1; $C exec -T gnb-net pkill tcpdump >/dev/null 2>&1; sleep 1
 fi
