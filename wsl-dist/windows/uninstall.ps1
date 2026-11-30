@@ -16,4 +16,8 @@ if ($exists) {
 }
 Remove-Item -Recurse -Force (Join-Path ([Environment]::GetFolderPath('Programs')) 'NetSec Lab') -ErrorAction SilentlyContinue
 Remove-Item -Recurse -Force $InstallDir -ErrorAction SilentlyContinue
+# 이 스크립트가 설치 폴더 안에서 실행 중이면 폴더가 남는다. 끝난 뒤 지우도록 예약한다.
+if (Test-Path $InstallDir) { Start-Process cmd.exe -ArgumentList "/c timeout /t 3 /nobreak >nul & rmdir /s /q `"$InstallDir`"" -WindowStyle Hidden }
+# 시작 메뉴로 제거해도 Windows "설치된 앱" 목록에 남지 않게 Inno Setup 제거 항목을 지운다.
+Remove-Item -Force 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{6E0C3F7A-2D7B-4C55-9A3E-5D1B2C0A2027}_is1' -ErrorAction SilentlyContinue
 Write-Host "netsec-lab을 제거했습니다. WSL 기능 자체는 그대로 두었습니다."
