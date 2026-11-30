@@ -51,6 +51,8 @@
 
 Windows on ARM PC와 macOS는 2027.1 버전 설치 파일의 대상이 아니다. macOS와 Linux에서는 책 1장의 방법대로 Docker Desktop이나 Docker Engine(28.1 이상)에 실습 폴더를 직접 내려받아 쓴다.
 
+Wireshark를 설치할 때 Npcap 설치는 체크하고, "Restrict Npcap driver's access to Administrators only"는 체크하지 않는다. 다른 구성 요소는 기본값으로 둔다.
+
 CPU 가상화가 꺼져 있으면 설치가 멈춘다. 작업 관리자의 성능 탭에서 CPU를 누르면 "가상화: 사용"인지 확인할 수 있다. "사용 안 함"이면 BIOS/UEFI 설정에서 켠다.
 
 ## 3. 설치
@@ -229,7 +231,40 @@ netsec 명령과 책 본문의 명령은 섞어 써도 된다. 장 번호는 ch3
 
 pcap 파일은 Windows의 Wireshark로 바로 연다. 배포판이 꺼져 있으면 폴더가 열리지 않으므로 먼저 NetSec Lab 터미널을 연다.
 
-### 4.4 끝낼 때
+![](img/g18-ch01-folder.png)
+
+**그림 12 1장 결과 폴더**
+
+first.pcap의 유형이 Wireshark capture file로 표시된다. 더블클릭하면 Wireshark로 열린다.
+
+![](img/g14-wireshark.png)
+
+**그림 13 Wireshark로 연 첫 캡처**
+
+1장 확인 스크립트가 만든 first.pcap이다. 위쪽 패킷 목록에서 4번 HTTP GET 요청을 고르면 아래 왼쪽에 상세, 오른쪽에 바이트가 표시된다. 13·14번은 DNS 질의와 응답이다.
+
+### 4.4 TLS 복호화(4장)
+
+4장의 hs.pcap은 TLS 1.3으로 암호화되어 있다. 같은 폴더의 keys.log를 Wireshark에 지정하면 복호화된다.
+
+1. 터미널에서 netsec lab ch04와 netsec check ch04를 실행한다. captures/ch04에 hs.pcap과 keys.log가 생긴다.
+2. Wireshark에서 편집 > 설정을 열고 Protocols > TLS를 고른다.
+3. (Pre)-Master-Secret log filename 칸에 \\\\wsl.localhost\\netsec-lab\\home\\student\\netsec-lab\\captures\\ch04\\keys.log를 넣고 확인을 누른다.
+4. hs.pcap을 열고 표시 필터에 http를 입력한다.
+
+![](img/g20-tls-keylog.png)
+
+**그림 14 TLS 설정에서 키 로그 파일 지정**
+
+(Pre)-Master-Secret log filename 칸에 keys.log 경로를 넣는다. 이 설정은 Wireshark를 다시 열어도 유지된다.
+
+![](img/g21-tls-decrypted.png)
+
+**그림 15 keys.log로 복호화한 4장 캡처**
+
+http 필터로 복호화된 HTTP 요청 두 개가 보인다. 패킷을 고르면 바이트 창 아래에 Decrypted TLS 탭이 생기고, 복호화된 GET 요청이 표시된다.
+
+### 4.5 끝낼 때
 
 실습이 끝나면 netsec stop으로 실습실을 내린다. 배포판이 쓰던 메모리를 돌려받으려면 PowerShell에서 wsl --terminate netsec-lab을 실행한다. 다음 실습 때 터미널을 열고 netsec start를 실행하면 이어서 쓸 수 있다.
 
@@ -248,7 +283,7 @@ pcap 파일은 Windows의 Wireshark로 바로 연다. 배포판이 꺼져 있으
 
 ![](img/g12-lab.png)
 
-**그림 12 장 구성 올리기와 확인 스크립트(2장 예)**
+**그림 16 장 구성 올리기와 확인 스크립트(2장 예)**
 
 netsec lab ch02로 2장 구성을 올리고, 따라 하기를 마친 뒤 netsec check ch02로 확인한다. 항목마다 [통과] 또는 [실패]가 출력된다.
 
@@ -256,7 +291,7 @@ netsec lab ch02로 2장 구성을 올리고, 따라 하기를 마친 뒤 netsec 
 
 ![](img/g15-fail.png)
 
-**그림 13 학생 파일이 없을 때의 확인 결과(5장 예)**
+**그림 17 학생 파일이 없을 때의 확인 결과(5장 예)**
 
 따라 하기의 규칙을 쓰지 않고 확인하면 [실패]와 함께 어느 단계를 하면 되는지 출력된다.
 
@@ -271,7 +306,7 @@ netsec lab ch02로 2장 구성을 올리고, 따라 하기를 마친 뒤 netsec 
 | 1 | 보안 실습실 | netsec start | 첫 캡처 first.pcap을 Wireshark로 연다 |
 | 2 | ARP 스푸핑·SYN 플러드 | netsec lab ch02 | |
 | 3 | 사설 CA와 ACME | netsec lab ch03 | |
-| 4 | TLS 1.3 복호화와 PQ 키 교환 | netsec lab ch04 | keys.log를 Wireshark에 지정한다 |
+| 4 | TLS 1.3 복호화와 PQ 키 교환 | netsec lab ch04 | keys.log를 Wireshark에 지정한다(4.4) |
 | 5 | Suricata·Zeek | netsec lab ch05 | 확인 스크립트는 3·4·7단계에서 쓴 labs/ch05/local.rules로 판정한다. 10장도 5장의 extsvc-tls를 쓴다 |
 | 6 | Open5GS 5G 코어 | netsec lab ch06 | SCTP가 필요하다. netsec doctor의 SCTP 줄을 확인한다 |
 | 7 | OpenZiti ZTNA | netsec lab ch07 | 7단계 전에 files-ssh.sh의 빈칸을 채운다 |
@@ -322,7 +357,7 @@ netsec version으로 지금 버전을 확인한다. 새 버전이 나오면 Rele
 
 ![](img/g17-uninstall.png)
 
-**그림 14 시작 메뉴로 제거할 때의 백업 질문**
+**그림 18 시작 메뉴로 제거할 때의 백업 질문**
 
 Y를 누르면 실습 결과를 바탕 화면에 백업한 뒤 제거한다.
 
@@ -344,7 +379,7 @@ Y를 누르면 실습 결과를 바탕 화면에 백업한 뒤 제거한다.
 
 ![](img/g16-selftest.png)
 
-**그림 15 netsec selftest 결과**
+**그림 19 netsec selftest 결과**
 
 장마다 통과·실패 수와 걸린 시간이 한 줄씩 출력된다.
 
