@@ -9,6 +9,9 @@ set -e
 SRV="https://ca.corp.hanbit.test:9000/acme/acme/directory"
 req() {   # req <도메인>
   echo "=== $1 인증서 신청"
+  # 앞서 받은 같은 이름의 인증서가 남아 있으면 certbot이 새로 신청하지 않으므로 먼저 지운다.
+  # (허용 목록을 건 뒤 다시 실행할 때 거부 결과를 보려면 필요하다. 2026-12-01 노트북 재현)
+  certbot delete --cert-name "$1" --non-interactive >/dev/null 2>&1 || true
   certbot certonly --standalone --non-interactive --agree-tos -m rogue@intra.hanbit.test \
     --server "$SRV" --cert-name "$1" -d "$1" 2>&1 | \
     grep -iE "Successfully received|not a FQDN|Timeout|Connection refused|unauthorized|not finalized|will not issue|forbidden|Problem|rejected|NXDOMAIN|Some challenges|error|failed" | head -5

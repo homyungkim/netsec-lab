@@ -24,7 +24,7 @@ RUN --mount=type=secret,id=proxyca,required=false \
     sh /tmp/build-env.sh setup \
  && apt-get update \
  && apt-get install -y --no-install-recommends \
-      systemd systemd-sysv dbus ca-certificates curl gnupg sudo less nano \
+      systemd systemd-sysv dbus ca-certificates curl gnupg sudo less nano jq \
       iproute2 iptables nftables kmod procps zstd bash-completion locales tzdata \
       libpam-systemd dbus-user-session \
       python3 python3-cryptography \
