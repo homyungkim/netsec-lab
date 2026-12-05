@@ -16,6 +16,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("root", nargs="?", default="/captures/ch10")
 ap.add_argument("parts", nargs="*", default=["B", "C"])
 ap.add_argument("--model", choices=["iforest", "knn", "lof"], default="iforest")
+ap.add_argument("--floor", type=float, default=3.0)   # kNN 경계 거리의 최소값
 a = ap.parse_args()
 root, parts = pathlib.Path(a.root), a.parts
 
@@ -68,7 +69,11 @@ else:   # 거리 기반: 특징마다 눈금을 맞춘 뒤 A의 정상 플로우
         m = LocalOutlierFactor(n_neighbors=20, novelty=True).fit(ZA)
         score = lambda X, train=False: m.score_samples(sc.transform(X))
 thr = np.percentile(score(XA, train=True), 1)   # A의 하위 1%를 경계로 삼는다
-print(f"[{a.model}] 기준선: A 정상 플로우 {len(A)}개, 평소 목적지 {len(known_dst)}곳, 경계 점수 {thr:.3f}")
+note = ""
+if a.model == "knn":   # A에서 시간이 튄 플로우 몇 개가 경계를 0 가까이 끌어내리지 않도록, 경계 거리를 최소 floor로 둔다
+    pct = thr; thr = min(pct, -a.floor)
+    note = f" (A 하위 1% {pct:.3f}, 최소 거리 {a.floor:g} → {'최소값' if thr != pct else '하위 1%'} 사용)"
+print(f"[{a.model}] 기준선: A 정상 플로우 {len(A)}개, 평소 목적지 {len(known_dst)}곳, 경계 점수 {thr:.3f}{note}")
 
 out = []
 for p in parts:
