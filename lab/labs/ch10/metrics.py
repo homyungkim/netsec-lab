@@ -19,6 +19,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("root", nargs="?", default="/captures/ch10")
 ap.add_argument("parts", nargs="*", default=["C"])
 ap.add_argument("--model", choices=["knn", "lof", "iforest", "rf"], default="knn")
+ap.add_argument("--floor", type=float, default=3.0)   # kNN 경계 거리의 최소값(anomaly.py와 같다)
 a = ap.parse_args()
 root = pathlib.Path(a.root)
 
@@ -89,6 +90,8 @@ else:
             m = LocalOutlierFactor(n_neighbors=20, novelty=True).fit(ZA)
             score = lambda X, train=False: m.score_samples(sc.transform(X))
     thr = np.percentile(score(XA, train=True), 1)
+    if a.model == "knn":
+        thr = min(thr, -a.floor)
     for p in a.parts:
         df = load(p)
         show(f"[{a.model}] 구간 {p}", df["attack"].values, (score(feats(df)) < thr).astype(int))
