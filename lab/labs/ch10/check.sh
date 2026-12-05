@@ -31,7 +31,7 @@ awk "BEGIN{exit !($ib < 0.5)}" && ok "Isolation Forest는 A에서 변하지 않�
 awk "BEGIN{exit !($ld < $lc)}" && ok "탐지를 피하도록 바꾼 공격 D에서 kNN 탐지율이 떨어짐 ($ld < $lc) — 기준 캡처" || ng "D 탐지율이 떨어지지 않음 ($ld) — 기준 캡처"
 
 # 내 캡처의 kNN 결과는 판정 없이 참고로만 보여 준다
-thr=$(ml /lab/labs/ch10/anomaly.py /captures/ch10 C D --model knn | sed -n 's/.*경계 점수 //p' | cut -d' ' -f1)
+thr=$(ml /lab/labs/ch10/anomaly.py /captures/ch10 C D --model knn | sed -n 's/.*경계 점수 //p')
 pct() { awk -v v="$1" 'BEGIN{printf "%.0f%%", v*100}'; }
 echo "[참고] 내 캡처: kNN 경계 점수 $thr, C 탐지율 $(pct "$(r captures/ch10 knn C)"), D 탐지율 $(pct "$(r captures/ch10 knn D)") (기준 캡처와 크게 다르면 본문 막히는 곳 참고)"
 summary

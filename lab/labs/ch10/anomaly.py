@@ -69,11 +69,12 @@ else:   # 거리 기반: 특징마다 눈금을 맞춘 뒤 A의 정상 플로우
         m = LocalOutlierFactor(n_neighbors=20, novelty=True).fit(ZA)
         score = lambda X, train=False: m.score_samples(sc.transform(X))
 thr = np.percentile(score(XA, train=True), 1)   # A의 하위 1%를 경계로 삼는다
-note = ""
+pct = thr
 if a.model == "knn":   # A에서 시간이 튄 플로우 몇 개가 경계를 0 가까이 끌어내리지 않도록, 경계 거리를 최소 floor로 둔다
-    pct = thr; thr = min(pct, -a.floor)
-    note = f" (A 하위 1% {pct:.3f}, 최소 거리 {a.floor:g} → {'최소값' if thr != pct else '하위 1%'} 사용)"
-print(f"[{a.model}] 기준선: A 정상 플로우 {len(A)}개, 평소 목적지 {len(known_dst)}곳, 경계 점수 {thr:.3f}{note}")
+    thr = min(pct, -a.floor)
+print(f"[{a.model}] 기준선: A 정상 플로우 {len(A)}개, 평소 목적지 {len(known_dst)}곳, 경계 점수 {thr:.3f}")
+if thr != pct:
+    print(f"    (A 하위 1% {pct:.3f}가 최소 거리 {a.floor:g}보다 가까워 {a.floor:g}을 씀)")
 
 out = []
 for p in parts:
