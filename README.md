@@ -4,7 +4,7 @@
 Windows에서는 실습 전용 WSL 배포판(`netsec-lab`)을 따로 만들어 그 안에서만 실습하므로,
 다른 WSL 배포판, Docker Desktop, 네트워크 설정은 바뀌지 않는다.
 
-> 현재 상태: 1.0 준비 중(시제품). 설치 프로그램은 아직 배포하지 않는다.
+> 설치 파일은 [Releases](https://github.com/homyungkim/netsec-lab/releases)의 맨 위 판에서 받는다.
 
 ## 폴더
 
@@ -16,7 +16,8 @@ Windows에서는 실습 전용 WSL 배포판(`netsec-lab`)을 따로 만들어 �
 | `wsl-dist/tools/` | 학생 배포본 생성, rootfs 빌드, 오프라인 묶음 빌드 |
 | `.github/workflows/release.yml` | 이미지 빌드와 ghcr.io 업로드, rootfs·묶음 빌드, Release 게시 |
 
-모범 답안(`instructor/`)은 이 저장소에 넣지 않는다.
+실습편 부록 A(확장 과제 풀이)가 쓰는 스크립트와 규칙 파일은 `lab/labs/chNN/ext/`에 있다.
+교수자용 모범 답안(`instructor/`)은 이 저장소에 넣지 않는다.
 
 ## 사용 (학생)
 
