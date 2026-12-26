@@ -1,0 +1,1 @@
+alert tcp $EXTERNAL_NET any -> 10.20.30.0/24 any (msg:"EXT 외부에서 내부망으로 가는 SYN"; flags:S,12; sid:1001101; rev:1;)

@@ -1,0 +1,1 @@
+alert modbus any any -> 10.40.0.10 502 (msg:"PLC 설정 온도 위험값 쓰기(값 900 초과)"; modbus: access write holding, address 2, value >900; sid:1011101; rev:1;)

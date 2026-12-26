@@ -1,0 +1,1 @@
+alert dns any any -> any any (msg:"IOC update-check.evil.test 질의"; dns.query; content:"update-check.evil.test"; nocase; sid:1009101; rev:1;)

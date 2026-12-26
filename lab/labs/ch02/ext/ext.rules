@@ -1,0 +1,1 @@
+alert tcp any any -> $HOME_NET any (msg:"EXT 서버 기준 SYN 플러드"; flags:S,12; threshold:type both, track by_dst, count 200, seconds 1; sid:1002201; rev:1;)

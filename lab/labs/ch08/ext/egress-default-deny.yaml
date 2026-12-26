@@ -1,0 +1,8 @@
+# 과제 8-2 풀이: 나가는 방향 기본 거부. 앱 경로만 열고 DNS는 열지 않았다
+apiVersion: cilium.io/v2
+kind: CiliumNetworkPolicy
+metadata: { name: egress-default-deny, namespace: shop }
+spec:
+  endpointSelector: {}
+  egress:
+    - toEndpoints: [ { matchLabels: { tier: backend } } ]
